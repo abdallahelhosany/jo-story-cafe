@@ -3,10 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JO STORY CAFE | كارت الولاء الذكي ونظام الـ QR</title>
-  <!-- Tailwind CSS -->
+  <title>JO STORY CAFE | نظام كارت الولاء الذكي</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Cairo & Montserrat -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
@@ -21,13 +19,16 @@
               brand: ['Montserrat', 'sans-serif'],
             },
             colors: {
-              jo: {
-                gold: '#F5A623',
-                amber: '#FBB03B',
-                lightgold: '#FDE0A6',
-                black: '#111111',
-                cream: '#FDFBF7',
-                warm: '#F7F3EB',
+              espresso: {
+                dark: '#14110F',
+                card: '#1E1916',
+                elevated: '#29221E',
+                border: '#3A302A',
+              },
+              amberjo: {
+                main: '#D99B26',
+                bright: '#F4B942',
+                soft: '#F7D88B',
               }
             }
           }
@@ -37,1379 +38,1403 @@
   </script>
 
   <style>
-    /* Fallback base styles so page looks sharp even if offline */
     * { box-sizing: border-box; }
     body {
       font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-      background-color: #F7F3EB;
-      color: #111111;
+      background-color: #14110F;
+      color: #F7F3EB;
       margin: 0;
       overflow-x: hidden;
     }
 
-    @keyframes stampPop {
-      0% { transform: scale(0.3) rotate(-14deg); opacity: 0; }
-      70% { transform: scale(1.15) rotate(4deg); opacity: 1; }
+    @keyframes stampConfirm {
+      0% { transform: scale(0.4) rotate(-10deg); opacity: 0; }
+      70% { transform: scale(1.12) rotate(3deg); opacity: 1; }
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
-    .animate-stamp {
-      animation: stampPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-    }
-
-    @keyframes slideDownBanner {
-      0% { transform: translate(-50%, -130%); opacity: 0; }
-      100% { transform: translate(-50%, 0); opacity: 1; }
-    }
-    .banner-enter {
-      animation: slideDownBanner 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    @keyframes scanLine {
-      0% { top: 12%; }
-      50% { top: 82%; }
-      100% { top: 12%; }
-    }
-    .qr-scan-beam {
-      animation: scanLine 2s infinite ease-in-out;
-    }
-
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 8px;
-      border-radius: 999px;
-      background: #E5DEC9;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      margin-top: -7px;
-      background-color: #111111;
-      border: 3px solid #F5A623;
-      height: 22px;
-      width: 22px;
-      border-radius: 50%;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    .animate-stamp-confirm {
+      animation: stampConfirm 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
     @media print {
+      body { background: #FFFFFF !important; color: #14110F !important; }
       body * { visibility: hidden; }
-      #printable-stand, #printable-stand * { visibility: visible; }
-      #printable-stand {
+      #printable-stand-card, #printable-stand-card * { visibility: visible; }
+      #printable-stand-card {
         position: fixed;
         inset: 0;
         margin: auto;
-        width: 370px;
+        width: 360px;
         height: fit-content;
+        background: #FFFFFF !important;
+        color: #14110F !important;
+        border: 3px solid #14110F !important;
         box-shadow: none !important;
-        border: 3px solid #111111 !important;
       }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col bg-[#14110F] text-[#F7F3EB]">
 
-  <!-- Live Cashier & Proximity Toast Banner -->
-  <div id="live-alert-banner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-md hidden">
-    <div class="bg-[#111111] text-white rounded-2xl p-4 shadow-2xl border-2 border-[#F5A623] flex items-start gap-3 banner-enter">
-      <div id="live-alert-icon" class="w-11 h-11 rounded-xl bg-[#F5A623] text-[#111111] flex items-center justify-center text-xl font-black shrink-0 shadow">
-        🔔
+  <!-- Top Feedback Banner -->
+  <div id="app-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md hidden">
+    <div id="app-toast-box" class="bg-[#1E1916] text-[#F7F3EB] border border-[#D99B26] rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="app-toast-icon" class="text-lg shrink-0">☕</span>
+        <p id="app-toast-text" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
       </div>
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center justify-between gap-2">
-          <span id="live-alert-title" class="text-xs font-extrabold text-[#F5A623] tracking-wide">JO STORY CAFE • تنبيه فوري</span>
-          <span class="text-[11px] text-stone-400">الآن</span>
-        </div>
-        <p id="live-alert-text" class="text-sm font-bold text-white mt-1 leading-relaxed"></p>
-      </div>
-      <button onclick="hideLiveBanner()" class="text-stone-400 hover:text-white p-1 rounded-lg font-bold" aria-label="إغلاق">✕</button>
+      <button onclick="hideToast()" class="text-stone-400 hover:text-white text-xs font-black px-1.5">✕</button>
     </div>
   </div>
 
-  <!-- Bottom Action Feedback Toast -->
-  <div id="feedback-toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden">
-    <div class="bg-[#111111] text-white px-5 py-3 rounded-2xl shadow-xl border border-[#F5A623]/60 text-sm font-bold flex items-center gap-2.5">
-      <span id="feedback-icon">✅</span>
-      <span id="feedback-msg">تمت العملية بنجاح</span>
-    </div>
-  </div>
-
-  <!-- Hidden File Input for Custom Logo Upload -->
-  <input type="file" id="logo-file-input" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+  <!-- Hidden Inputs for Logo & JSON Backup Import -->
+  <input type="file" id="logo-upload-input" accept="image/*" class="hidden" onchange="handleLogoFile(event)" />
+  <input type="file" id="json-import-input" accept="application/json" class="hidden" onchange="handleJsonImport(event)" />
 
   <!-- =========================================================================
-       CASHIER & MANAGER HEADER (Hidden automatically on ?mode=customer)
+       TOP NAVIGATION BAR (Clean view switcher between Cashier & Customer)
        ========================================================================= -->
-  <header id="cashier-header" class="bg-white text-[#111111] shadow-sm sticky top-0 z-30 border-b border-stone-200">
+  <header id="main-topbar" class="bg-[#1E1916]/95 backdrop-blur border-b border-[#3A302A] sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- JO STORY CAFE Brand Logo -->
+      <!-- Brand Identity -->
       <div class="flex items-center gap-3">
-        <div class="brand-logo-slot w-12 h-12 rounded-2xl bg-white border border-stone-200 shadow-sm flex items-center justify-center p-1 overflow-hidden shrink-0"></div>
+        <div class="jo-logo-container w-11 h-11 rounded-2xl bg-white border border-[#D99B26]/60 p-1 flex items-center justify-center overflow-hidden shrink-0 shadow"></div>
         <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="font-brand text-lg sm:text-xl font-black tracking-tight text-[#111111] leading-none">
-              JO STORY <span class="text-[#F5A623] font-extrabold text-sm tracking-[0.25em] mr-1">C A F E</span>
-            </h1>
-            <span class="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full">
-              ● يعمل بدون إنترنت / جاهز للاستضافة
+          <div class="flex items-center gap-2">
+            <span class="font-brand text-base sm:text-lg font-black tracking-tight text-white leading-none">
+              JO STORY <span class="text-[#F4B942] text-xs tracking-[0.22em] mr-1">CAFE</span>
+            </span>
+            <span id="storage-mode-pill" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#29221E] text-[#F4B942] border border-[#D99B26]/40">
+              تخزين محلي (اللابتوب)
             </span>
           </div>
-          <p class="text-xs text-stone-500 font-semibold mt-0.5">لوحة الكاشير • كود الـ QR الذكي • متابعة أختام العملاء</p>
+          <p class="text-[11px] text-stone-400 font-semibold mt-0.5">نظام الولاء بالـ QR • ١٠ زيارات = مشروب هدية + خصم ٢٠٪</p>
         </div>
       </div>
 
-      <!-- Header Actions -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <button onclick="toggleSplitSimulator()" id="btn-toggle-sim"
-          class="px-3.5 py-2.5 rounded-xl bg-[#F5A623] hover:bg-[#FBB03B] text-[#111111] text-xs font-black border-2 border-[#111111] shadow-sm transition flex items-center gap-1.5">
-          <span>📱</span>
-          <span id="btn-toggle-sim-label">محاكي موبايل العميل (تجربة المسح المباشر)</span>
+      <!-- Clean View Switcher -->
+      <nav class="flex items-center gap-1.5 bg-[#14110F] p-1 rounded-2xl border border-[#3A302A]">
+        <button id="nav-tab-cashier" onclick="switchView('cashier')"
+          class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-[#D99B26] text-[#14110F]">
+          <span>🖥️</span>
+          <span>شاشة الكاشير والإدارة</span>
         </button>
-
-        <button onclick="document.getElementById('logo-file-input').click()"
-          class="px-3 py-2.5 rounded-xl bg-[#F7F3EB] hover:bg-stone-200 text-xs font-extrabold text-[#111111] border border-stone-300 transition flex items-center gap-1.5"
-          title="تغيير صورة اللوجو">
-          <span>🖼️</span>
-          <span class="hidden sm:inline">تغيير اللوجو</span>
+        <button id="nav-tab-customer" onclick="switchView('customer')"
+          class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 text-stone-300 hover:text-white">
+          <span>☕</span>
+          <span>واجهة العميل (الكارت)</span>
         </button>
-
-        <button onclick="toggleSound()" id="sound-toggle-btn"
-          class="px-3 py-2.5 rounded-xl bg-[#F7F3EB] hover:bg-stone-200 text-xs font-extrabold text-[#111111] border border-stone-300 transition"
-          title="تشغيل/كتم صوت التنبيهات">
-          <span id="sound-icon">🔊</span>
-        </button>
-      </div>
+      </nav>
     </div>
   </header>
 
   <!-- =========================================================================
-       MODE 1: CASHIER DASHBOARD + OPTIONAL SPLIT-SCREEN PHONE SIMULATOR
+       VIEW 1: CASHIER & OWNER CONSOLE
        ========================================================================= -->
-  <main id="cashier-workspace" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
-    <div id="cashier-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <main id="view-cashier" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
 
-      <!-- COLUMN A: PRINTABLE QR STAND & HOSTING URL CONFIG (4 cols) -->
-      <div id="col-qr-stand" class="lg:col-span-4 space-y-4">
-        
-        <!-- Official Printable Stand -->
-        <div id="printable-stand" class="bg-white rounded-3xl p-6 shadow-md border-2 border-[#111111] text-center relative overflow-hidden">
-          <div class="flex flex-col items-center justify-center pt-1 pb-3 border-b border-stone-200">
-            <div class="brand-logo-slot w-24 h-24 flex items-center justify-center mb-1 overflow-hidden"></div>
-            <h2 class="font-brand text-2xl font-black text-[#111111] tracking-tight leading-none">JO STORY</h2>
-            <span class="font-brand text-xs font-extrabold text-[#111111] tracking-[0.45em] mt-1">C A F E</span>
-          </div>
-
-          <div class="mt-4">
-            <span class="inline-block bg-[#F5A623]/25 text-[#111111] font-extrabold text-xs px-3 py-1 rounded-full mb-2">
-              كارت الولاء الذكي ☕
-            </span>
-            <p class="text-sm font-bold text-stone-800 leading-relaxed">
-              امسح الكود بكاميرا موبايلك الآن، سجل اسمك ورقمك في ثواني، وفي زيارتك الـ 10 ليك:<br/>
-              <span class="text-[#F5A623] font-black text-base drop-shadow-[0_1px_0_rgba(0,0,0,0.6)]">مشروب هدية + خصم 20% 🎁</span>
-            </p>
-          </div>
-
-          <!-- Sharp Offline-Capable SVG QR Code -->
-          <div class="my-5 flex flex-col items-center">
-            <div class="p-3.5 bg-white rounded-2xl border-2 border-[#111111] shadow-sm">
-              <div id="cashier-qr-svg" class="w-[180px] h-[180px] flex items-center justify-center"></div>
-            </div>
-            <span id="qr-encoded-url-label" class="text-[10px] font-mono text-stone-500 mt-2 max-w-[260px] truncate" dir="ltr"></span>
-          </div>
-
-          <div class="bg-[#111111] text-white rounded-2xl py-2.5 px-4 text-xs font-bold">
-            وجه كاميرا الموبايل للـ QR • يظهر عند الكاشير فوراً
-          </div>
-        </div>
-
-        <!-- Hosting Link Box (So user can paste Netlify/Vercel link when running from local file://) -->
-        <div class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-black text-[#111111]">🔗 رابط تشغيل الـ QR على موبايل العملاء</h3>
-            <span id="hosting-mode-tag" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-              ملف محلي
-            </span>
-          </div>
-
-          <div id="local-file-guide" class="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-[11px] text-amber-950 space-y-1.5 leading-relaxed">
-            <p class="font-black">عشان كاميرا أي موبايل تفتح الكارت مباشرة لما يمسح الـ QR:</p>
-            <ol class="list-decimal list-inside space-y-1 font-semibold">
-              <li>ارفع ملف HTML ده مجاناً في 10 ثواني على <span class="font-mono font-bold underline">app.netlify.com/drop</span></li>
-              <li>انسخ الرابط اللي هيديهولك (مثال: <span class="font-mono" dir="ltr">https://jostory.netlify.app</span>) وحطه هنا، والـ QR هيتحدث فوراً!</li>
-            </ol>
-          </div>
-
-          <div class="flex gap-2">
-            <input type="url" id="custom-host-url-input" oninput="updateCustomHostUrl(this.value)"
-              placeholder="https://jostory.netlify.app"
-              class="flex-1 bg-[#F7F3EB] border border-stone-300 rounded-xl px-3 py-2 text-xs font-mono text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#F5A623]" dir="ltr" />
-            <button onclick="copyCustomerUrl()"
-              class="px-3 py-2 rounded-xl bg-[#F5A623] hover:bg-[#FBB03B] text-[#111111] font-black text-xs border border-[#111111] shrink-0">
-              نسخ الرابط
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <a id="open-customer-tab-link" href="?mode=customer" target="_blank"
-              class="py-2.5 px-3 rounded-xl bg-[#F7F3EB] hover:bg-stone-200 text-[#111111] border border-stone-300 font-extrabold text-xs text-center transition">
-              ↗️ فتح في تبويب جديد
-            </a>
-            <button onclick="window.print()"
-              class="py-2.5 px-3 rounded-xl bg-[#111111] hover:bg-stone-800 text-white font-extrabold text-xs transition">
-              🖨️ طباعة الستاند
-            </button>
-          </div>
-        </div>
+    <!-- Top Summary KPIs -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
+        <span class="text-xs text-stone-400 font-bold block">العملاء المسجلون</span>
+        <span id="kpi-total-customers" class="text-2xl font-black text-white mt-1 block">0</span>
       </div>
+      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
+        <span class="text-xs text-stone-400 font-bold block">طلبات ختم معلّقة</span>
+        <span id="kpi-pending-requests" class="text-2xl font-black text-[#F4B942] mt-1 block">0</span>
+      </div>
+      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
+        <span class="text-xs text-stone-400 font-bold block">مستحقو هدية (١٠/١٠)</span>
+        <span id="kpi-ready-rewards" class="text-2xl font-black text-emerald-400 mt-1 block">0</span>
+      </div>
+      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
+        <span class="text-xs text-stone-400 font-bold block">هدايا تم صرفها</span>
+        <span id="kpi-redeemed-total" class="text-2xl font-black text-[#F7D88B] mt-1 block">0</span>
+      </div>
+    </section>
 
-      <!-- COLUMN B: LIVE INCOMING SCANS & CUSTOMER DIRECTORY (8 cols, or 4 cols when phone simulator is open) -->
-      <div id="col-cashier-data" class="lg:col-span-8 space-y-5">
-        
-        <!-- Live Incoming Check-ins Feed -->
-        <div class="bg-white rounded-3xl p-5 shadow-sm border-2 border-[#F5A623]">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></span>
-              <h2 class="text-base font-black text-[#111111]">سجل المسح والدخول اللحظي (شاشة الكاشير)</h2>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (7 cols): Pending Stamp Requests, Registered Customers, Activity Feed -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 1. PENDING STAMP APPROVAL QUEUE -->
+        <section class="bg-[#1E1916] border-2 border-[#D99B26]/70 rounded-3xl p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                <span>⏳</span>
+                <span>طلبات الختم المعلقة (في انتظار موافقتك)</span>
+              </h2>
+              <p class="text-xs text-stone-400 mt-0.5">
+                العميل لا يضيف الختم لنفسه؛ راجع الطلب ووافق أو ارفض حسب وجود العميل الفعلي.
+              </p>
             </div>
-            <button onclick="clearLiveFeed()" class="text-[11px] font-bold text-stone-400 hover:text-stone-700">مسح السجل</button>
+            <span id="pending-badge-count" class="bg-[#D99B26] text-[#14110F] font-black text-xs px-3 py-1 rounded-full shrink-0">
+              0 طلب
+            </span>
           </div>
-          <div id="cashier-live-feed" class="space-y-2 max-h-56 overflow-y-auto"></div>
-        </div>
 
-        <!-- Registered Customers & Stamps Directory -->
-        <div class="bg-white rounded-3xl p-5 shadow-sm border border-stone-200 space-y-4">
+          <div id="pending-requests-list" class="space-y-3"></div>
+        </section>
+
+        <!-- 2. REGISTERED CUSTOMERS LIST -->
+        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-base font-black text-[#111111]">قاعدة عملاء JO STORY CAFE</h2>
-              <p class="text-xs text-stone-500">متابعة الأختام وصرف المشروب الهدية + خصم 20% عند الزيارة 10</p>
+              <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                <span>👥</span>
+                <span>العملاء المسجلون</span>
+              </h2>
+              <p class="text-xs text-stone-400 mt-0.5">
+                عداد الأختام المؤكدة (من ٠ إلى ١٠) وصرف مكافأة الزيارة العاشرة (مشروب هدية + خصم ٢٠٪).
+              </p>
             </div>
-            <span id="customers-count-badge" class="bg-[#F7F3EB] text-[#111111] font-black text-xs px-3 py-1.5 rounded-xl border border-stone-300">
-              0 عملاء
-            </span>
+            <input type="text" id="cashier-customer-search" oninput="renderCashierCustomers()"
+              placeholder="بحث بالاسم أو رقم التليفون..."
+              class="w-full sm:w-64 bg-[#14110F] border border-[#3A302A] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
           </div>
 
-          <!-- Search Input -->
-          <div class="relative">
-            <input type="text" id="customer-search-input" oninput="renderCashierCustomers()"
-              placeholder="ابحث باسم العميل أو رقم الموبايل..."
-              class="w-full bg-[#F7F3EB] border border-stone-300 rounded-xl px-4 py-2.5 text-sm font-bold text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#F5A623]" />
-          </div>
+          <div id="cashier-customers-list" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-0.5"></div>
+        </section>
 
-          <div id="cashier-customers-list" class="space-y-2.5 max-h-[420px] overflow-y-auto"></div>
-        </div>
+        <!-- 3. LIVE ACTIVITY & ENTRY NOTIFICATIONS -->
+        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-black text-white flex items-center gap-2">
+              <span>🔔</span>
+              <span>إشعارات دخول العملاء والأنشطة</span>
+            </h2>
+            <button onclick="clearActivityLog()" class="text-xs font-bold text-stone-400 hover:text-[#F4B942] transition">
+              مسح السجل
+            </button>
+          </div>
+          <div id="cashier-activity-feed" class="space-y-2 max-h-60 overflow-y-auto"></div>
+        </section>
 
       </div>
 
-      <!-- COLUMN C: SPLIT-SCREEN LIVE CUSTOMER PHONE SIMULATOR (4 cols, toggled on/off) -->
-      <div id="col-phone-simulator" class="hidden lg:col-span-4">
-        <div class="sticky top-20 space-y-2">
-          <div class="flex items-center justify-between bg-[#111111] text-white px-4 py-2.5 rounded-2xl text-xs">
-            <span class="font-black text-[#F5A623]">📱 موبايل العميل (تجربة حية)</span>
-            <button onclick="resetCustomerSession()" class="text-[11px] bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg font-bold">
-              إعادة مسح كعميل جديد
-            </button>
-          </div>
-          <!-- Phone Frame Mount Point -->
-          <div id="simulator-phone-mount"></div>
-        </div>
-      </div>
+      <!-- RIGHT COLUMN (5 cols): QR Stand & Database / Storage Settings -->
+      <div class="lg:col-span-5 space-y-6">
 
-    </div>
-  </main>
-
-  <!-- =========================================================================
-       MODE 2: STANDALONE CUSTOMER VIEW (When opened directly with ?mode=customer)
-       ========================================================================= -->
-  <main id="standalone-customer-workspace" class="hidden flex-1 w-full max-w-md mx-auto px-3 py-4 flex flex-col justify-center">
-    <div id="standalone-phone-mount"></div>
-  </main>
-
-  <!-- =========================================================================
-       REUSABLE CUSTOMER PHONE UI TEMPLATE (Used both in ?mode=customer & Simulator)
-       ========================================================================= -->
-  <template id="customer-phone-template">
-    <div class="bg-[#111111] rounded-[2.6rem] p-3 shadow-2xl border-4 border-stone-800">
-      <div class="bg-[#FDFBF7] rounded-[2.1rem] overflow-hidden min-h-[540px] flex flex-col">
-        
-        <!-- Phone Top Brand Bar -->
-        <div class="bg-white px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="brand-logo-slot w-10 h-10 flex items-center justify-center overflow-hidden"></div>
-            <div>
-              <span class="font-brand text-base font-black text-[#111111] block leading-none">JO STORY</span>
-              <span class="font-brand text-[10px] font-extrabold text-stone-600 tracking-[0.35em]">C A F E</span>
-            </div>
-          </div>
-          <span class="text-[11px] font-extrabold bg-[#F5A623]/25 text-[#111111] px-2.5 py-1 rounded-full">
-            كارت الولاء
-          </span>
-        </div>
-
-        <!-- STEP 0: CAMERA SCANNER SIMULATION SCREEN (Only shown in simulator before scan) -->
-        <div data-screen="scanner" class="hidden p-6 flex-1 flex flex-col items-center justify-between text-center space-y-4">
-          <div class="mt-2">
-            <span class="bg-[#F5A623]/20 text-[#111111] text-xs font-extrabold px-3 py-1 rounded-full">
-              الخطوة 1: العميل عند الكاشير
-            </span>
-            <h3 class="text-lg font-black text-[#111111] mt-2">مسح كود الـ QR بالكاميرا</h3>
-            <p class="text-xs text-stone-600 mt-1">اضغط على الكاميرا لمحاكاة توجيه موبايل العميل على ستاند الكاشير</p>
-          </div>
-
-          <div onclick="triggerSimulatedCameraScan()" class="relative w-52 h-52 bg-[#111111] rounded-3xl border-4 border-[#F5A623] flex flex-col items-center justify-center cursor-pointer shadow-xl group overflow-hidden">
-            <div class="qr-scan-beam absolute left-3 right-3 h-1 bg-[#F5A623] shadow-[0_0_12px_#F5A623] rounded-full"></div>
-            <span class="text-4xl mb-2 group-hover:scale-110 transition">📷</span>
-            <span class="text-xs font-black text-white px-4">اضغط هنا لمسح الـ QR الآن</span>
-          </div>
-
-          <p class="text-[11px] text-stone-500 font-semibold">
-            أول ما يمسح الكود هيفتح له نموذج تسجيل اسمه ورقم تليفونه فوراً
-          </p>
-        </div>
-
-        <!-- STEP 1: CUSTOMER SELF-REGISTRATION FORM (Name & Phone Only) -->
-        <div data-screen="register" class="p-5 flex-1 flex flex-col justify-between space-y-4">
-          <div class="text-center space-y-1.5 mt-1">
-            <div class="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-1 rounded-full">
-              <span>✅</span>
-              <span>تم مسح كود JO STORY CAFE</span>
-            </div>
-            <h2 class="text-lg font-black text-[#111111] pt-1">استخرج كارت الولاء بتاعك فوراً ☕</h2>
-            <p class="text-xs text-stone-600 leading-relaxed">
-              اكتب اسمك ورقم موبايلك هيطلع لك كارتك الشخصي دلوقتي وتاخد <strong>أول ختم زيارة (#1)</strong>!
-            </p>
-          </div>
-
-          <form onsubmit="submitCustomerSelfRegistration(event)" class="space-y-3.5 bg-white p-4 rounded-3xl border border-stone-200 shadow-sm">
-            <div>
-              <label class="block text-xs font-extrabold text-[#111111] mb-1">الاسم بالكامل</label>
-              <input type="text" data-input="name" required placeholder="مثال: أحمد محمود"
-                class="w-full bg-[#F7F3EB] border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#F5A623]" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-extrabold text-[#111111] mb-1">رقم الموبايل</label>
-              <input type="tel" data-input="phone" required placeholder="01xxxxxxxxx"
-                class="w-full bg-[#F7F3EB] border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#F5A623]" dir="ltr" />
-            </div>
-
-            <button type="submit"
-              class="w-full py-3.5 px-4 rounded-2xl bg-[#F5A623] hover:bg-[#FBB03B] text-[#111111] font-black text-sm shadow-lg transition flex items-center justify-center gap-2 border-2 border-[#111111]">
-              <span>✨</span>
-              <span>تأكيد واستخراج الكارت الآن</span>
-            </button>
-          </form>
-
-          <p class="text-[11px] text-center text-stone-600 font-bold">
-            في المرة العاشرة ليك <strong>مشروب هدية + خصم 20%</strong> 🎁
-          </p>
-        </div>
-
-        <!-- STEP 2: ACTIVE VIP DIGITAL LOYALTY CARD -->
-        <div data-screen="card" class="hidden p-4 flex-1 flex flex-col justify-between space-y-3.5">
-          
-          <!-- Digital VIP Card -->
-          <div class="bg-[#111111] text-white rounded-3xl p-4 shadow-lg relative overflow-hidden border border-[#F5A623]/50">
-            <div class="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-[#F5A623]/15 blur-xl"></div>
-            <div class="flex items-start justify-between relative z-10">
-              <div>
-                <span class="text-[10px] font-extrabold text-[#F5A623] tracking-wider">VIP CARD • JO STORY CAFE</span>
-                <h2 data-field="name" class="text-lg font-black text-white mt-0.5">-</h2>
-                <p data-field="phone" class="text-xs text-stone-300 font-semibold" dir="ltr">-</p>
-              </div>
-              <div class="bg-white/10 border border-white/15 px-2.5 py-1 rounded-xl text-center">
-                <span class="block text-[9px] text-stone-300">هداياك</span>
-                <span data-field="redeemed" class="text-sm font-black text-[#F5A623]">0</span>
-              </div>
-            </div>
-
-            <div class="mt-3.5 pt-2.5 border-t border-white/10 relative z-10">
-              <div class="flex items-center justify-between text-[11px] font-extrabold mb-1">
-                <span data-field="status" class="text-[#F5A623]">فاضلك 9 زيارات على مشروبك الهدية!</span>
-                <span data-field="count" class="bg-[#F5A623] text-[#111111] px-2 py-0.5 rounded-lg font-black">1 / 10</span>
-              </div>
-              <div class="w-full h-2 bg-stone-800 rounded-full overflow-hidden">
-                <div data-field="bar" class="h-full bg-gradient-to-l from-[#F5A623] to-[#FBB03B] rounded-full transition-all duration-500" style="width: 10%;"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 10 Stamps Grid -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-black text-[#111111]">أختام زياراتك (الـ 10 = مشروب هدية + 20%)</span>
-              <span data-field="member-id" class="text-[10px] font-mono text-stone-500"></span>
-            </div>
-            <div data-field="stamps-grid" class="grid grid-cols-5 gap-1.5"></div>
-          </div>
-
-          <!-- 10th Visit Reward Celebration Box -->
-          <div data-field="reward-box" class="hidden bg-gradient-to-l from-[#F5A623] to-[#FBB03B] text-[#111111] rounded-2xl p-3.5 text-center border-2 border-[#111111] shadow-md space-y-1">
-            <div class="text-xl">🎉🎁🎉</div>
-            <h4 class="font-black text-xs">مبروك! كارتك مكتمل (10/10)</h4>
-            <p class="text-[11px] font-bold">اورّي الكارت للكاشير واستلم <strong>مشروب هدية + خصم 20%</strong>!</p>
-          </div>
-
-          <!-- Log Next Visit Button -->
-          <button data-field="next-visit-btn" onclick="logNextCustomerVisit()"
-            class="w-full py-3 px-4 rounded-2xl bg-[#F5A623] hover:bg-[#FBB03B] text-[#111111] font-black text-xs shadow transition flex items-center justify-center gap-1.5 border border-[#111111]">
-            <span>☕</span>
-            <span>مسح زيارة جديدة (+1 ختم)</span>
-          </button>
-
-          <!-- Geofencing / Proximity Notification Mini-Bar -->
-          <div class="bg-white rounded-2xl p-3 border border-stone-200 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-black text-[#111111]">📍 إشعار القرب ("قهوتك مستنياك عندنا")</span>
-              <button onclick="triggerCustomerProximityPush()"
-                class="text-[10px] font-black bg-[#111111] text-[#F5A623] px-2.5 py-1 rounded-lg hover:bg-stone-800">
-                تجربة الإشعار 🔔
+        <!-- 4. QR STAND FOR JO STORY CAFE -->
+        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-black text-white">📌 ستاند الـ QR عند الكاشير</h2>
+            <div class="flex items-center gap-1.5">
+              <button onclick="document.getElementById('logo-upload-input').click()"
+                class="px-2.5 py-1.5 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-bold text-[#F7D88B] border border-[#3A302A] transition">
+                تغيير اللوجو
+              </button>
+              <button onclick="resetDefaultLogo()"
+                class="px-2.5 py-1.5 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-bold text-stone-300 border border-[#3A302A] transition"
+                title="استعادة اللوجو الأساسي">
+                افتراضي
               </button>
             </div>
-            <div class="flex items-center gap-2">
-              <input type="range" min="30" max="800" step="10" value="450" oninput="handleCustomerDistanceSlide(this.value)" class="flex-1" />
-              <span data-field="geo-dist" class="text-[10px] font-extrabold text-stone-600 w-14 text-left">450 م</span>
+          </div>
+
+          <!-- Printable Stand Card -->
+          <div id="printable-stand-card" class="bg-[#FDFBF7] text-[#14110F] rounded-3xl p-5 border-2 border-[#D99B26] text-center space-y-3">
+            <div class="flex flex-col items-center">
+              <div class="jo-logo-container w-20 h-20 flex items-center justify-center overflow-hidden"></div>
+              <span class="font-brand text-xl font-black tracking-tight text-[#14110F] leading-none mt-1">JO STORY</span>
+              <span class="font-brand text-[10px] font-extrabold tracking-[0.42em] text-stone-700 mt-0.5">CAFE</span>
             </div>
+
+            <p class="text-xs sm:text-sm font-extrabold text-stone-800 leading-relaxed">
+              امسح الكود وسجّل اسمك ورقمك لفتح كارت ولائك.<br/>
+              الزيارة الـ ١٠: <span class="text-[#B87B12] font-black">مشروب هدية + خصم ٢٠٪</span>
+            </p>
+
+            <div class="inline-flex flex-col items-center bg-white p-3 rounded-2xl border-2 border-[#14110F]">
+              <div id="stand-qr-box" class="w-40 h-40 flex items-center justify-center"></div>
+            </div>
+
+            <p id="stand-target-url-text" class="text-[10px] font-mono text-stone-500 break-all" dir="ltr"></p>
           </div>
 
-          <div class="flex items-center justify-between text-[11px] pt-0.5">
-            <button onclick="resetCustomerSession()" class="font-bold text-stone-500 hover:text-[#111111] underline">
-              تسجيل برقم آخر
+          <!-- Base URL Config for QR -->
+          <div class="space-y-2 pt-1">
+            <label class="block text-xs font-bold text-stone-300">رابط الموقع الأساسي للـ QR (يضيف ?mode=customer تلقائياً):</label>
+            <div class="flex gap-2">
+              <input type="url" id="qr-base-url-input" oninput="handleBaseUrlChange(this.value)"
+                placeholder="https://your-site-url..."
+                class="flex-1 bg-[#14110F] border border-[#3A302A] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+              <button onclick="copyCustomerScanLink()"
+                class="px-3 py-2 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-extrabold text-[#F4B942] border border-[#3A302A] shrink-0">
+                نسخ الرابط
+              </button>
+            </div>
+            <button onclick="window.print()"
+              class="w-full py-2.5 px-4 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-xs transition flex items-center justify-center gap-2">
+              <span>🖨️</span>
+              <span>طباعة ستاند الكاشير</span>
             </button>
-            <span class="font-extrabold text-emerald-700">✓ متزامن مع الكاشير</span>
+          </div>
+        </section>
+
+        <!-- 5. DATABASE / STORAGE & BACKUP PANEL (Local Laptop + Supabase Hook) -->
+        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-black text-white">🗄️ ربط قاعدة البيانات والنسخ الاحتياطي</h2>
+            <span id="db-status-badge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500/15 text-[#F4B942] border border-[#D99B26]/40">
+              وضع اللابتوب المحلي
+            </span>
           </div>
 
-        </div>
+          <p class="text-xs text-stone-400 leading-relaxed">
+            يعمل النظام حالياً بالتخزين المحلي على الجهاز/المتصفح دون أي تكلفة. يمكنك تصدير/استيراد نسخة احتياطية JSON، أو إدخال بيانات <strong class="text-stone-200">Supabase</strong> لربط قاعدة بيانات سحابية مجانية.
+          </p>
+
+          <!-- Local JSON Backup Actions -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportJsonBackup()"
+              class="py-2.5 px-3 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-extrabold text-white border border-[#3A302A] transition flex items-center justify-center gap-1.5">
+              <span>⬇️</span>
+              <span>تصدير نسخة JSON</span>
+            </button>
+            <button onclick="document.getElementById('json-import-input').click()"
+              class="py-2.5 px-3 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-extrabold text-white border border-[#3A302A] transition flex items-center justify-center gap-1.5">
+              <span>⬆️</span>
+              <span>استيراد ملف JSON</span>
+            </button>
+          </div>
+
+          <!-- Supabase Configuration Box -->
+          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-[#F4B942]">إعدادات Supabase (اختياري / للربط السحابي)</span>
+              <button onclick="clearSupabaseConfig()" class="text-[11px] font-bold text-stone-400 hover:text-red-400">
+                فصل / محلي فقط
+              </button>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-stone-400 mb-1">Supabase Project URL</label>
+              <input type="url" id="sb-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co"
+                class="w-full bg-[#1E1916] border border-[#3A302A] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-stone-400 mb-1">Supabase Anon Key</label>
+              <input type="password" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                class="w-full bg-[#1E1916] border border-[#3A302A] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+            </div>
+
+            <div class="flex gap-2">
+              <button onclick="saveSupabaseConfig()"
+                class="flex-1 py-2 px-3 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-xs transition">
+                حفظ إعدادات Supabase
+              </button>
+              <button onclick="syncWithSupabase()"
+                class="py-2 px-3 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-white font-extrabold text-xs border border-[#3A302A] transition">
+                مزامنة الآن
+              </button>
+            </div>
+            <p id="sb-sync-status" class="text-[11px] text-stone-400 font-semibold"></p>
+          </div>
+        </section>
 
       </div>
     </div>
-  </template>
+  </main>
 
   <!-- =========================================================================
-       SELF-CONTAINED ZERO-DEPENDENCY APPLICATION ENGINE & EMBEDDED QR GENERATOR
+       VIEW 2: CUSTOMER LOYALTY CARD & REGISTRATION VIEW (?mode=customer)
+       ========================================================================= -->
+  <main id="view-customer" class="hidden flex-1 max-w-xl w-full mx-auto px-4 py-6 space-y-5">
+
+    <!-- Customer Registration / Switch Card Form -->
+    <section id="customer-register-box" class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-6 shadow-xl space-y-4">
+      <div class="text-center space-y-1.5">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 flex items-center justify-center shadow jo-logo-container overflow-hidden"></div>
+        <h1 class="text-xl font-black text-white pt-1">أهلاً بك في JO STORY CAFE</h1>
+        <p class="text-xs sm:text-sm text-stone-400">
+          سجّل اسمك ورقم تليفونك لفتح كارت الولاء الخاص بك ومتابعة أختامك.
+        </p>
+      </div>
+
+      <form onsubmit="handleCustomerRegisterSubmit(event)" class="space-y-4 pt-1">
+        <div>
+          <label for="cust-reg-name" class="block text-xs font-extrabold text-stone-200 mb-1.5">الاسم بالكامل</label>
+          <input type="text" id="cust-reg-name" required placeholder="اكتب اسمك هنا"
+            class="w-full bg-[#14110F] border border-[#3A302A] rounded-2xl px-4 py-3 text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
+        </div>
+
+        <div>
+          <label for="cust-reg-phone" class="block text-xs font-extrabold text-stone-200 mb-1.5">رقم التليفون</label>
+          <input type="tel" id="cust-reg-phone" required placeholder="01xxxxxxxxx"
+            class="w-full bg-[#14110F] border border-[#3A302A] rounded-2xl px-4 py-3 text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+        </div>
+
+        <button type="submit"
+          class="w-full py-3.5 px-5 rounded-2xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-sm shadow-lg transition">
+          فتح كارت الولاء الخاص بي
+        </button>
+      </form>
+    </section>
+
+    <!-- Active Customer Loyalty Card -->
+    <section id="customer-card-box" class="hidden space-y-4">
+
+      <!-- Card Header Banner -->
+      <div class="bg-gradient-to-br from-[#29221E] via-[#1E1916] to-[#14110F] border-2 border-[#D99B26] rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-white p-1 flex items-center justify-center shrink-0 jo-logo-container overflow-hidden"></div>
+            <div>
+              <span class="text-[11px] font-extrabold text-[#F4B942] tracking-wider block">JO STORY CAFE • بطاقة الولاء</span>
+              <h2 id="card-cust-name" class="text-lg sm:text-xl font-black text-white">-</h2>
+              <p id="card-cust-phone" class="text-xs font-bold text-stone-400" dir="ltr">-</p>
+            </div>
+          </div>
+          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl px-3 py-2 text-center shrink-0">
+            <span class="text-[10px] text-stone-400 block">هدايا مصروفة</span>
+            <span id="card-cust-redeemed" class="text-base font-black text-[#F4B942]">0</span>
+          </div>
+        </div>
+
+        <!-- Stamp Counter & Remaining Visits -->
+        <div class="bg-[#14110F]/90 border border-[#3A302A] rounded-2xl p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
+            <span class="text-white">
+              الأختام المؤكدة معاك: <span id="card-stamps-count" class="text-[#F4B942] text-base font-black">٠ / ١٠</span>
+            </span>
+            <span id="card-remaining-text" class="text-[#F7D88B]">فاضلك ١٠ زيارات على الهدية</span>
+          </div>
+
+          <div class="w-full h-2.5 bg-[#29221E] rounded-full overflow-hidden">
+            <div id="card-progress-bar" class="h-full bg-gradient-to-l from-[#D99B26] to-[#F4B942] rounded-full transition-all duration-500" style="width: 0%;"></div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-stone-400 pt-0.5">
+            <span>مكافأة الزيارة العاشرة: <strong class="text-white">مشروب هدية + خصم ٢٠٪</strong></span>
+            <span id="card-member-code" class="font-mono text-stone-500"></span>
+          </div>
+        </div>
+
+        <!-- 10 Stamp Slots -->
+        <div id="card-stamps-grid" class="grid grid-cols-5 gap-2.5"></div>
+
+        <!-- 10th Visit Reward Ready Notice -->
+        <div id="card-reward-ready-banner" class="hidden bg-emerald-950/80 border border-emerald-500/60 text-emerald-200 rounded-2xl p-4 text-center space-y-1">
+          <p class="text-sm font-black text-emerald-300">🎉 كارتك مكتمل (١٠/١٠ أختام)</p>
+          <p class="text-xs font-bold">توجه للكاشير لاستلام مكافأتك: مشروب هدية + خصم ٢٠٪.</p>
+        </div>
+
+        <!-- Pending Stamp Request Status Box -->
+        <div id="card-pending-status-box" class="hidden bg-[#29221E] border border-[#D99B26]/60 rounded-2xl p-3.5 text-xs font-bold text-[#F7D88B] flex items-center justify-between gap-2">
+          <span id="card-pending-status-text">⏳ طلب تسجيل زيارة اليوم مرسل وفي انتظار موافقة الكاشير.</span>
+        </div>
+
+        <!-- Request Today's Stamp Button (Never increments stamps directly) -->
+        <button id="btn-request-stamp" onclick="requestTodayStamp()"
+          class="w-full py-3.5 px-5 rounded-2xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
+          <span>☕</span>
+          <span>طلب تسجيل زيارة اليوم</span>
+        </button>
+      </div>
+
+      <!-- Switch / Register Another Number -->
+      <div class="flex items-center justify-between px-1">
+        <button onclick="switchCustomerAccount()" class="text-xs font-bold text-stone-400 hover:text-[#F4B942] underline transition">
+          تسجيل أو الدخول برقم تليفون آخر
+        </button>
+        <span class="text-[11px] text-stone-500">الختم يُضاف بعد موافقة الكاشير</span>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       APPLICATION LOGIC (Local + BroadcastChannel + Supabase REST Hook)
        ========================================================================= -->
   <script>
-    // =========================================================================
-    // 1. EMBEDDED PURE-JS SVG QR CODE GENERATOR (Zero external dependencies!)
-    //    Generates a valid, scannable QR Code Matrix (Versions 1-6, ECC Level L)
-    // =========================================================================
-    const PureQR = (function() {
+    // -------------------------------------------------------------------------
+    // 1. EMBEDDED QR CODE SVG GENERATOR (Zero external CDN risk)
+    // -------------------------------------------------------------------------
+    const QRGenerator = (function() {
       const EXP = new Uint8Array(512);
       const LOG = new Uint8Array(256);
-      let x = 1;
+      let v = 1;
       for (let i = 0; i < 255; i++) {
-        EXP[i] = x;
-        LOG[x] = i;
-        x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+        EXP[i] = v;
+        LOG[v] = i;
+        v = (v << 1) ^ (v & 0x80 ? 0x11d : 0);
       }
       for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
 
-      function gfMul(a, b) {
-        return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
-      }
+      const mul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
 
-      function polyMul(p1, p2) {
-        const res = new Uint8Array(p1.length + p2.length - 1);
-        for (let i = 0; i < p1.length; i++) {
-          for (let j = 0; j < p2.length; j++) {
-            res[i + j] ^= gfMul(p1[i], p2[j]);
-          }
+      function polyMul(a, b) {
+        const out = new Uint8Array(a.length + b.length - 1);
+        for (let i = 0; i < a.length; i++) {
+          for (let j = 0; j < b.length; j++) out[i + j] ^= mul(a[i], b[j]);
         }
-        return res;
-      }
-
-      function rsGenPoly(nsym) {
-        let g = new Uint8Array([1]);
-        for (let i = 0; i < nsym; i++) {
-          g = polyMul(g, new Uint8Array([1, EXP[i]]));
-        }
-        return g;
+        return out;
       }
 
       function rsEncode(data, nsym) {
-        const gen = rsGenPoly(nsym);
-        const res = new Uint8Array(data.length + nsym);
-        res.set(data);
+        let gen = new Uint8Array([1]);
+        for (let i = 0; i < nsym; i++) gen = polyMul(gen, new Uint8Array([1, EXP[i]]));
+        const buf = new Uint8Array(data.length + nsym);
+        buf.set(data);
         for (let i = 0; i < data.length; i++) {
-          const coef = res[i];
-          if (coef !== 0) {
-            for (let j = 0; j < gen.length; j++) {
-              res[i + j] ^= gfMul(gen[j], coef);
-            }
+          const c = buf[i];
+          if (c !== 0) {
+            for (let j = 0; j < gen.length; j++) buf[i + j] ^= mul(gen[j], c);
           }
         }
-        return res.slice(data.length);
+        return buf.slice(data.length);
       }
 
-      // Version specs (Level L): [version, size, dataCodewords, eccCodewords, alignCenters]
-      const VERSIONS = [
+      // [version, size, dataCap, eccCap, alignCenters]
+      const SPECS = [
         [1, 21, 19, 7, []],
         [2, 25, 34, 10, [6, 18]],
         [3, 29, 55, 15, [6, 22]],
         [4, 33, 80, 20, [6, 26]],
         [5, 37, 108, 26, [6, 30]],
-        [6, 41, 136, 18, [6, 34]] // 2 blocks of (68 data, 18 ecc)
+        [6, 41, 136, 18, [6, 34]]
       ];
 
       function buildMatrix(text) {
-        const bytes = new TextEncoder().encode(text);
-        let spec = VERSIONS.find(v => bytes.length + 2 <= v[2]);
-        if (!spec) spec = VERSIONS[VERSIONS.length - 1];
-        const [ver, size, totalData, eccPerBlock, align] = spec;
-        const clipped = bytes.slice(0, totalData - 2);
+        const rawBytes = new TextEncoder().encode(text);
+        const spec = SPECS.find(s => rawBytes.length + 2 <= s[2]) || SPECS[SPECS.length - 1];
+        const [ver, size, dataCap, eccCap, align] = spec;
+        const payload = rawBytes.slice(0, dataCap - 2);
 
-        // Bit buffer (Byte mode 0100)
         const bits = [];
-        const pushBits = (val, len) => {
+        const push = (val, len) => {
           for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
         };
-        pushBits(0b0100, 4);
-        pushBits(clipped.length, 8);
-        for (const b of clipped) pushBits(b, 8);
-        pushBits(0, Math.min(4, totalData * 8 - bits.length));
+        push(0b0100, 4);
+        push(payload.length, 8);
+        for (const b of payload) push(b, 8);
+        push(0, Math.min(4, dataCap * 8 - bits.length));
         while (bits.length % 8 !== 0) bits.push(0);
 
-        const dataCW = new Uint8Array(totalData);
+        const cw = new Uint8Array(dataCap);
         for (let i = 0; i < bits.length / 8; i++) {
-          let val = 0;
-          for (let b = 0; b < 8; b++) val = (val << 1) | bits[i * 8 + b];
-          dataCW[i] = val;
+          let byteVal = 0;
+          for (let b = 0; b < 8; b++) byteVal = (byteVal << 1) | bits[i * 8 + b];
+          cw[i] = byteVal;
         }
         const pads = [0xec, 0x11];
-        for (let i = bits.length / 8; i < totalData; i++) {
-          dataCW[i] = pads[(i - bits.length / 8) % 2];
-        }
+        for (let i = bits.length / 8; i < dataCap; i++) cw[i] = pads[(i - bits.length / 8) % 2];
 
-        // Error correction blocks
-        let finalCodewords = [];
+        let codewords = [];
         if (ver === 6) {
-          const b1 = dataCW.slice(0, 68), b2 = dataCW.slice(68, 136);
+          const b1 = cw.slice(0, 68), b2 = cw.slice(68, 136);
           const e1 = rsEncode(b1, 18), e2 = rsEncode(b2, 18);
-          for (let i = 0; i < 68; i++) finalCodewords.push(b1[i], b2[i]);
-          for (let i = 0; i < 18; i++) finalCodewords.push(e1[i], e2[i]);
+          for (let i = 0; i < 68; i++) codewords.push(b1[i], b2[i]);
+          for (let i = 0; i < 18; i++) codewords.push(e1[i], e2[i]);
         } else {
-          const ecc = rsEncode(dataCW, eccPerBlock);
-          finalCodewords = [...dataCW, ...ecc];
+          codewords = [...cw, ...rsEncode(cw, eccCap)];
         }
 
         const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
-        const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+        const fixed = Array.from({ length: size }, () => new Uint8Array(size));
 
-        const setFunc = (r, c, v) => {
+        const putFixed = (r, c, val) => {
           if (r >= 0 && r < size && c >= 0 && c < size) {
-            grid[r][c] = v ? 1 : 0;
-            isFunc[r][c] = 1;
+            grid[r][c] = val ? 1 : 0;
+            fixed[r][c] = 1;
           }
         };
 
-        // Finder patterns + separators
-        const placeFinder = (r0, c0) => {
+        const putFinder = (r0, c0) => {
           for (let r = -1; r <= 7; r++) {
             for (let c = -1; c <= 7; c++) {
-              const inOuter = r >= 0 && r <= 6 && c >= 0 && c <= 6;
-              const inInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-              const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
-              setFunc(r0 + r, c0 + c, inOuter && (onBorder || inInner) ? 1 : 0);
+              const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              const ring = r === 0 || r === 6 || c === 0 || c === 6;
+              putFixed(r0 + r, c0 + c, inside && (ring || center) ? 1 : 0);
             }
           }
         };
-        placeFinder(0, 0);
-        placeFinder(0, size - 7);
-        placeFinder(size - 7, 0);
 
-        // Alignment patterns
-        if (align.length > 0) {
-          for (const r of align) {
-            for (const c of align) {
-              if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
-              for (let dr = -2; dr <= 2; dr++) {
-                for (let dc = -2; dc <= 2; dc++) {
-                  const v = Math.max(Math.abs(dr), Math.abs(dc)) !== 1 ? 1 : 0;
-                  setFunc(r + dr, c + dc, v);
-                }
+        putFinder(0, 0);
+        putFinder(0, size - 7);
+        putFinder(size - 7, 0);
+
+        for (const r of align) {
+          for (const c of align) {
+            if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                putFixed(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1 ? 1 : 0);
               }
             }
           }
         }
 
-        // Timing patterns & dark module
         for (let i = 8; i < size - 8; i++) {
-          setFunc(6, i, i % 2 === 0 ? 1 : 0);
-          setFunc(i, 6, i % 2 === 0 ? 1 : 0);
+          putFixed(6, i, i % 2 === 0 ? 1 : 0);
+          putFixed(i, 6, i % 2 === 0 ? 1 : 0);
         }
-        setFunc(size - 8, 8, 1);
+        putFixed(size - 8, 8, 1);
 
-        // Reserve format info areas
         for (let i = 0; i < 9; i++) {
-          if (!isFunc[8][i]) setFunc(8, i, 0);
-          if (!isFunc[i][8]) setFunc(i, 8, 0);
+          if (!fixed[8][i]) putFixed(8, i, 0);
+          if (!fixed[i][8]) putFixed(i, 8, 0);
         }
         for (let i = 0; i < 8; i++) {
-          setFunc(8, size - 1 - i, 0);
-          setFunc(size - 1 - i, 8, 0);
+          putFixed(8, size - 1 - i, 0);
+          putFixed(size - 1 - i, 8, 0);
         }
 
-        // Place data bits zig-zag with Mask 0 ((r + c) % 2 === 0)
-        const allBits = [];
-        for (const cw of finalCodewords) {
-          for (let b = 7; b >= 0; b--) allBits.push((cw >> b) & 1);
+        const bitStream = [];
+        for (const c of codewords) {
+          for (let b = 7; b >= 0; b--) bitStream.push((c >> b) & 1);
         }
 
-        let bitIdx = 0;
+        let idx = 0;
         let up = true;
         for (let col = size - 1; col > 0; col -= 2) {
           if (col === 6) col--;
-          for (let i = 0; i < size; i++) {
-            const r = up ? size - 1 - i : i;
+          for (let step = 0; step < size; step++) {
+            const r = up ? size - 1 - step : step;
             for (let dc = 0; dc < 2; dc++) {
               const c = col - dc;
-              if (!isFunc[r][c]) {
-                const rawBit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
-                const masked = rawBit ^ ((r + c) % 2 === 0 ? 1 : 0);
-                grid[r][c] = masked;
+              if (!fixed[r][c]) {
+                const rawBit = idx < bitStream.length ? bitStream[idx++] : 0;
+                grid[r][c] = rawBit ^ ((r + c) % 2 === 0 ? 1 : 0);
               }
             }
           }
           up = !up;
         }
 
-        // Format info for ECC Level L (01) + Mask 0 (000) => 111011111000100
-        const fmt = 0b111011111000100;
-        for (let i = 0; i < 6; i++) setFunc(8, i, (fmt >> (14 - i)) & 1);
-        setFunc(8, 7, (fmt >> 8) & 1);
-        setFunc(8, 8, (fmt >> 7) & 1);
-        setFunc(7, 8, (fmt >> 6) & 1);
-        for (let i = 0; i < 6; i++) setFunc(5 - i, 8, (fmt >> i) & 1);
-
-        for (let i = 0; i < 8; i++) setFunc(size - 1 - i, 8, (fmt >> (14 - i)) & 1);
-        for (let i = 0; i < 7; i++) setFunc(8, size - 7 + i, (fmt >> (6 - i)) & 1);
+        const formatBits = 0b111011111000100; // ECC Level L + Mask 0
+        for (let i = 0; i < 6; i++) putFixed(8, i, (formatBits >> (14 - i)) & 1);
+        putFixed(8, 7, (formatBits >> 8) & 1);
+        putFixed(8, 8, (formatBits >> 7) & 1);
+        putFixed(7, 8, (formatBits >> 6) & 1);
+        for (let i = 0; i < 6; i++) putFixed(5 - i, 8, (formatBits >> i) & 1);
+        for (let i = 0; i < 8; i++) putFixed(size - 1 - i, 8, (formatBits >> (14 - i)) & 1);
+        for (let i = 0; i < 7; i++) putFixed(8, size - 7 + i, (formatBits >> (6 - i)) & 1);
 
         return grid;
       }
 
-      function toSVG(text) {
+      function renderSVG(text) {
         const grid = buildMatrix(text);
         const n = grid.length;
         const pad = 2;
-        const total = n + pad * 2;
-        let paths = '';
+        const dim = n + pad * 2;
+        let d = '';
         for (let r = 0; r < n; r++) {
           for (let c = 0; c < n; c++) {
-            if (grid[r][c] === 1) {
-              paths += `M${c + pad},${r + pad}h1v1h-1z`;
-            }
+            if (grid[r][c] === 1) d += `M${c + pad},${r + pad}h1v1h-1z`;
           }
         }
-        return `<svg viewBox="0 0 ${total} ${total}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-          <rect width="${total}" height="${total}" fill="#FFFFFF"/>
-          <path d="${paths}" fill="#111111"/>
+        return `<svg viewBox="0 0 ${dim} ${dim}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+          <rect width="${dim}" height="${dim}" fill="#FFFFFF"/>
+          <path d="${d}" fill="#14110F"/>
         </svg>`;
       }
 
-      return { toSVG };
+      return { renderSVG };
     })();
 
-    // =========================================================================
-    // 2. BRAND LOGO SVG & CUSTOM LOGO UPLOAD SUPPORT
-    // =========================================================================
-    const DEFAULT_JO_LOGO_SVG = `
+    // -------------------------------------------------------------------------
+    // 2. BRAND LOGO & STORAGE KEYS
+    // -------------------------------------------------------------------------
+    const DEFAULT_LOGO_SVG = `
       <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-        <path d="M46 34 C40 24, 52 16, 44 7 C53 12, 57 22, 51 31 Z" fill="#F5A623"/>
-        <path d="M56 36 C53 28, 61 23, 57 16 C63 20, 65 27, 60 34 Z" fill="#F5A623"/>
-        <path d="M42 56 Q62 63 82 47 C82 72, 65 86, 48 80 C39 77, 38 65, 42 56 Z" fill="#FDE0A6"/>
-        <path d="M35 45 C26 52, 34 64, 55 60 C72 56, 86 43, 86 35 C86 31, 78 32, 74 36 C80 35, 81 40, 73 46 C61 55, 39 58, 37 49 C36 46, 39 44, 43 43 C39 43, 36 44, 35 45 Z" fill="#F5A623"/>
-        <path d="M84 36 C83 56, 81 74, 72 82 C65 88, 56 84, 58 76 C60 70, 67 70, 66 75 C65 78, 69 79, 72 74 C76 67, 77 52, 78 38 Z" fill="#F5A623"/>
-        <path d="M84 48 C96 46, 100 62, 87 68 C82 70, 78 68, 79 64 C81 62, 84 64, 87 62 C92 59, 91 51, 83 53 Z" fill="#F5A623"/>
-        <path d="M36 62 C36 84, 55 95, 74 86 C60 91, 41 82, 39 62 Z" fill="#F5A623"/>
+        <path d="M46 34 C40 24, 52 16, 44 7 C53 12, 57 22, 51 31 Z" fill="#D99B26"/>
+        <path d="M56 36 C53 28, 61 23, 57 16 C63 20, 65 27, 60 34 Z" fill="#D99B26"/>
+        <path d="M42 56 Q62 63 82 47 C82 72, 65 86, 48 80 C39 77, 38 65, 42 56 Z" fill="#F7D88B"/>
+        <path d="M35 45 C26 52, 34 64, 55 60 C72 56, 86 43, 86 35 C86 31, 78 32, 74 36 C80 35, 81 40, 73 46 C61 55, 39 58, 37 49 C36 46, 39 44, 43 43 C39 43, 36 44, 35 45 Z" fill="#D99B26"/>
+        <path d="M84 36 C83 56, 81 74, 72 82 C65 88, 56 84, 58 76 C60 70, 67 70, 66 75 C65 78, 69 79, 72 74 C76 67, 77 52, 78 38 Z" fill="#D99B26"/>
+        <path d="M84 48 C96 46, 100 62, 87 68 C82 70, 78 68, 79 64 C81 62, 84 64, 87 62 C92 59, 91 51, 83 53 Z" fill="#D99B26"/>
+        <path d="M36 62 C36 84, 55 95, 74 86 C60 91, 41 82, 39 62 Z" fill="#D99B26"/>
       </svg>
     `;
 
-    const STORAGE_KEYS = {
-      CUSTOMERS: 'jostory_customers_db_v4',
-      FEED: 'jostory_live_feed_v4',
-      ACTIVE_PHONE: 'jostory_active_customer_phone_v4',
-      CUSTOM_HOST: 'jostory_custom_host_url_v4',
-      CUSTOM_LOGO: 'jostory_custom_logo_v4'
+    const KEYS = {
+      CUSTOMERS: 'jostory_v5_customers',
+      REQUESTS: 'jostory_v5_stamp_requests',
+      ACTIVITY: 'jostory_v5_activity',
+      ACTIVE_PHONE: 'jostory_v5_active_phone',
+      BASE_URL: 'jostory_v5_base_url',
+      CUSTOM_LOGO: 'jostory_v5_custom_logo',
+      SUPABASE_CFG: 'jostory_v5_supabase_cfg'
     };
 
-    function renderBrandLogos() {
-      let customLogo = null;
-      try { customLogo = localStorage.getItem(STORAGE_KEYS.CUSTOM_LOGO); } catch (e) {}
-      document.querySelectorAll('.brand-logo-slot').forEach(slot => {
-        if (customLogo) {
-          slot.innerHTML = `<img src="${customLogo}" alt="JO STORY CAFE" class="w-full h-full object-contain" />`;
-        } else {
-          slot.innerHTML = DEFAULT_JO_LOGO_SVG;
-        }
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_v5_channel') : null;
+
+    function renderLogos() {
+      let custom = null;
+      try { custom = localStorage.getItem(KEYS.CUSTOM_LOGO); } catch (e) {}
+      document.querySelectorAll('.jo-logo-container').forEach(el => {
+        el.innerHTML = custom
+          ? `<img src="${custom}" alt="JO STORY CAFE" class="w-full h-full object-contain" />`
+          : DEFAULT_LOGO_SVG;
       });
     }
 
-    function handleLogoUpload(event) {
-      const file = event.target.files?.[0];
+    function handleLogoFile(e) {
+      const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = (ev) => {
         try {
-          localStorage.setItem(STORAGE_KEYS.CUSTOM_LOGO, e.target.result);
-          renderBrandLogos();
-          showToast('تم تحديث لوجو JO STORY CAFE بنجاح!', '🖼️');
+          localStorage.setItem(KEYS.CUSTOM_LOGO, ev.target.result);
+          renderLogos();
+          showToast('تم تحديث لوجو JO STORY CAFE.', '🖼️');
         } catch (err) {
-          showToast('حجم الصورة كبير، جرب صورة أصغر', '⚠️');
+          showToast('تعذر حفظ الصورة، اختر ملفاً أصغر.', '⚠️');
         }
       };
       reader.readAsDataURL(file);
     }
 
-    // =========================================================================
-    // 3. STATE MANAGEMENT & REAL-TIME SYNC (BroadcastChannel + localStorage)
-    // =========================================================================
-    const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_loyalty') : null;
-    let soundEnabled = true;
-    let simulatorOpen = false;
-    let isStandaloneCustomerMode = false;
-
-    const DEFAULT_CUSTOMERS = [
-      {
-        phone: '01012345678',
-        name: 'كريم عادل',
-        memberId: 'JO-1042',
-        visits: 7,
-        cyclesCompleted: 1,
-        lastVisit: Date.now() - 3600000
-      },
-      {
-        phone: '01198765432',
-        name: 'سارة حسن',
-        memberId: 'JO-1089',
-        visits: 10,
-        cyclesCompleted: 0,
-        lastVisit: Date.now() - 1800000
-      }
-    ];
-
-    function loadCustomers() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.CUSTOMERS);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      saveCustomers(DEFAULT_CUSTOMERS, false);
-      return [...DEFAULT_CUSTOMERS];
+    function resetDefaultLogo() {
+      try { localStorage.removeItem(KEYS.CUSTOM_LOGO); } catch (e) {}
+      renderLogos();
+      showToast('تمت استعادة اللوجو الأساسي.', '☕');
     }
 
-    function saveCustomers(list, broadcast = true) {
+    // -------------------------------------------------------------------------
+    // 3. DATA LOADERS & SAVERS (Local + Broadcast Sync + Supabase Hook)
+    // -------------------------------------------------------------------------
+    function readJSON(key, fallback) {
       try {
-        localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(list));
-      } catch (e) {}
-      if (broadcast && syncChannel) {
-        syncChannel.postMessage({ type: 'SYNC_STATE' });
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
       }
     }
 
-    function loadFeed() {
+    function writeJSON(key, value) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEYS.FEED);
-        if (raw) return JSON.parse(raw);
+        localStorage.setItem(key, JSON.stringify(value));
       } catch (e) {}
-      return [
-        {
-          id: 'init-1',
-          message: '🎉 العميلة سارة حسن (01198765432) وصلت للزيارة رقم 10! مستحقة مشروب هدية + خصم 20%',
-          time: 'منذ قليل'
-        }
-      ];
     }
 
-    function pushFeedEvent(message) {
-      const feed = loadFeed();
+    function getCustomers() {
+      return readJSON(KEYS.CUSTOMERS, []);
+    }
+
+    function saveCustomers(list) {
+      writeJSON(KEYS.CUSTOMERS, list);
+      broadcastUpdate();
+      pushSupabaseSnapshot();
+    }
+
+    function getRequests() {
+      return readJSON(KEYS.REQUESTS, []);
+    }
+
+    function saveRequests(list) {
+      writeJSON(KEYS.REQUESTS, list);
+      broadcastUpdate();
+      pushSupabaseSnapshot();
+    }
+
+    function getActivity() {
+      return readJSON(KEYS.ACTIVITY, []);
+    }
+
+    function logActivity(text) {
+      const list = getActivity();
       const time = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-      const entry = { id: 'evt-' + Date.now(), message, time };
-      feed.unshift(entry);
-      const trimmed = feed.slice(0, 25);
-      try {
-        localStorage.setItem(STORAGE_KEYS.FEED, JSON.stringify(trimmed));
-      } catch (e) {}
-      if (syncChannel) {
-        syncChannel.postMessage({ type: 'NEW_CHECKIN', message });
+      list.unshift({ id: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), text, time });
+      writeJSON(KEYS.ACTIVITY, list.slice(0, 40));
+      broadcastUpdate();
+      renderActivityFeed();
+    }
+
+    function clearActivityLog() {
+      writeJSON(KEYS.ACTIVITY, []);
+      renderActivityFeed();
+      showToast('تم مسح سجل الإشعارات.', '🧹');
+    }
+
+    function broadcastUpdate() {
+      if (channel) {
+        try { channel.postMessage({ type: 'DATA_UPDATED' }); } catch (e) {}
       }
-      renderCashierFeed();
-      showLiveBanner(message, 'JO STORY CAFE • عميل مسح الـ QR الآن!');
     }
 
-    function clearLiveFeed() {
-      try { localStorage.setItem(STORAGE_KEYS.FEED, JSON.stringify([])); } catch (e) {}
-      renderCashierFeed();
-    }
-
-    // Listen for updates from other browser tabs (e.g. customer scanned QR in a new tab)
-    if (syncChannel) {
-      syncChannel.onmessage = (event) => {
-        renderCashierFeed();
-        renderCashierCustomers();
-        renderActiveCustomerPhone();
-        if (event.data?.type === 'NEW_CHECKIN' && !isStandaloneCustomerMode) {
-          showLiveBanner(event.data.message, 'JO STORY CAFE • عميل مسح الـ QR الآن!');
-        }
-      };
+    if (channel) {
+      channel.onmessage = () => refreshAllViews();
     }
 
     window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_KEYS.CUSTOMERS || e.key === STORAGE_KEYS.FEED) {
-        renderCashierFeed();
-        renderCashierCustomers();
-        renderActiveCustomerPhone();
+      if (Object.values(KEYS).includes(e.key)) {
+        refreshAllViews();
       }
     });
 
-    // =========================================================================
-    // 4. WEB AUDIO API CHIME (Zero external audio files!)
-    // =========================================================================
-    function playChime(type = 'arrival') {
-      if (!soundEnabled) return;
+    // -------------------------------------------------------------------------
+    // 4. SUPABASE REST INTEGRATION HOOK (Optional cloud sync)
+    // -------------------------------------------------------------------------
+    function getSupabaseConfig() {
+      return readJSON(KEYS.SUPABASE_CFG, null);
+    }
+
+    function saveSupabaseConfig() {
+      const url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
+      const key = (document.getElementById('sb-key-input')?.value || '').trim();
+      if (!url || !key) {
+        showToast('أدخل Supabase URL و Anon Key أولاً.', '⚠️');
+        return;
+      }
+      writeJSON(KEYS.SUPABASE_CFG, { url, key });
+      updateStorageBadges();
+      showToast('تم حفظ إعدادات Supabase.', '🗄️');
+      syncWithSupabase();
+    }
+
+    function clearSupabaseConfig() {
+      try { localStorage.removeItem(KEYS.SUPABASE_CFG); } catch (e) {}
+      const u = document.getElementById('sb-url-input');
+      const k = document.getElementById('sb-key-input');
+      if (u) u.value = '';
+      if (k) k.value = '';
+      updateStorageBadges();
+      showToast('تم العودة للتخزين المحلي فقط.', '💻');
+    }
+
+    // Stores a single JSON state row in table `loyalty_state` (id = 'jostory_main')
+    async function pushSupabaseSnapshot() {
+      const cfg = getSupabaseConfig();
+      if (!cfg || !cfg.url || !cfg.key) return;
+      const statusEl = document.getElementById('sb-sync-status');
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const notes = type === 'celebrate' ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 880];
-        notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.11);
-          gain.gain.setValueAtTime(0.14, ctx.currentTime + idx * 0.11);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.11 + 0.35);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + idx * 0.11);
-          osc.stop(ctx.currentTime + idx * 0.11 + 0.36);
+        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            id: 'jostory_main',
+            payload: {
+              customers: getCustomers(),
+              requests: getRequests(),
+              activity: getActivity(),
+              updatedAt: new Date().toISOString()
+            }
+          }])
         });
-      } catch (e) {}
-    }
-
-    function toggleSound() {
-      soundEnabled = !soundEnabled;
-      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
-      showToast(soundEnabled ? 'تم تشغيل صوت التنبيهات' : 'تم كتم صوت التنبيهات', soundEnabled ? '🔊' : '🔇');
-    }
-
-    // =========================================================================
-    // 5. LIVE BANNERS & TOASTS
-    // =========================================================================
-    let bannerTimer = null;
-    function showLiveBanner(message, title = 'JO STORY CAFE • تنبيه فوري', icon = '🔔') {
-      const banner = document.getElementById('live-alert-banner');
-      document.getElementById('live-alert-title').textContent = title;
-      document.getElementById('live-alert-text').textContent = message;
-      document.getElementById('live-alert-icon').textContent = icon;
-      banner.classList.remove('hidden');
-      playChime('arrival');
-      clearTimeout(bannerTimer);
-      bannerTimer = setTimeout(() => banner.classList.add('hidden'), 6500);
-    }
-
-    function hideLiveBanner() {
-      document.getElementById('live-alert-banner').classList.add('hidden');
-    }
-
-    let toastTimer = null;
-    function showToast(msg, icon = '✅') {
-      const toast = document.getElementById('feedback-toast');
-      document.getElementById('feedback-msg').textContent = msg;
-      document.getElementById('feedback-icon').textContent = icon;
-      toast.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
-    }
-
-    // =========================================================================
-    // 6. QR CODE URL & HOSTING MANAGEMENT
-    // =========================================================================
-    function getResolvedCustomerUrl() {
-      let savedHost = '';
-      try { savedHost = (localStorage.getItem(STORAGE_KEYS.CUSTOM_HOST) || '').trim(); } catch (e) {}
-
-      if (savedHost) {
-        const cleanBase = savedHost.split('?')[0].replace(/\/+$/, '');
-        return `${cleanBase}?mode=customer`;
+        if (res.ok && statusEl) {
+          statusEl.textContent = `✓ تمت المزامنة مع Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
+        } else if (statusEl) {
+          statusEl.textContent = 'تنبيه: تأكد من إنشاء جدول loyalty_state في Supabase.';
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'تعذر الاتصال بـ Supabase حالياً، البيانات محفوظة محلياً.';
       }
-
-      const loc = window.location.href;
-      if (loc.startsWith('http://') || loc.startsWith('https://')) {
-        const base = loc.split('?')[0];
-        return `${base}?mode=customer`;
-      }
-
-      // Fallback demo URL when opened directly from local file:// without custom host entered yet
-      return 'https://jostory-cafe.netlify.app?mode=customer';
     }
 
-    function refreshCashierQR() {
-      const targetUrl = getResolvedCustomerUrl();
-      const qrBox = document.getElementById('cashier-qr-svg');
-      if (qrBox) {
-        qrBox.innerHTML = PureQR.toSVG(targetUrl);
+    async function syncWithSupabase() {
+      const cfg = getSupabaseConfig();
+      if (!cfg || !cfg.url || !cfg.key) {
+        showToast('أدخل بيانات Supabase أولاً.', '⚠️');
+        return;
       }
-      const label = document.getElementById('qr-encoded-url-label');
-      if (label) {
-        label.textContent = targetUrl;
-      }
-
-      const extLink = document.getElementById('open-customer-tab-link');
-      if (extLink) {
-        const isHttp = window.location.href.startsWith('http://') || window.location.href.startsWith('https://');
-        extLink.href = isHttp ? `${window.location.href.split('?')[0]}?mode=customer` : '?mode=customer';
-      }
-
-      const tag = document.getElementById('hosting-mode-tag');
-      const guide = document.getElementById('local-file-guide');
-      const isHosted = window.location.href.startsWith('http://') || window.location.href.startsWith('https://') || Boolean(localStorage.getItem(STORAGE_KEYS.CUSTOM_HOST));
-      if (tag && guide) {
-        if (isHosted) {
-          tag.textContent = '● رابط مباشر جاهز للمسح';
-          tag.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
-          guide.classList.add('hidden');
+      const statusEl = document.getElementById('sb-sync-status');
+      if (statusEl) statusEl.textContent = 'جاري المزامنة مع Supabase...';
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload`, {
+          headers: {
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`
+          }
+        });
+        if (!res.ok) {
+          if (statusEl) statusEl.textContent = 'تأكد من وجود جدول loyalty_state وصلاحيات القراءة/الكتابة.';
+          return;
+        }
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+          const p = rows[0].payload;
+          if (Array.isArray(p.customers)) writeJSON(KEYS.CUSTOMERS, p.customers);
+          if (Array.isArray(p.requests)) writeJSON(KEYS.REQUESTS, p.requests);
+          if (Array.isArray(p.activity)) writeJSON(KEYS.ACTIVITY, p.activity);
+          refreshAllViews();
+          if (statusEl) statusEl.textContent = `✓ تم تحديث البيانات من Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
+          showToast('تمت مزامنة البيانات بنجاح.', '☁️');
         } else {
-          tag.textContent = 'ملف محلي (file://)';
-          tag.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900';
-          guide.classList.remove('hidden');
+          await pushSupabaseSnapshot();
         }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'تعذر الوصول لـ Supabase؛ تأكد من الرابط والمفتاح.';
       }
     }
 
-    function updateCustomHostUrl(val) {
-      try { localStorage.setItem(STORAGE_KEYS.CUSTOM_HOST, val.trim()); } catch (e) {}
-      refreshCashierQR();
+    function updateStorageBadges() {
+      const cfg = getSupabaseConfig();
+      const connected = Boolean(cfg && cfg.url && cfg.key);
+      const pill = document.getElementById('storage-mode-pill');
+      const badge = document.getElementById('db-status-badge');
+      if (pill) {
+        pill.textContent = connected ? 'متصل بـ Supabase' : 'تخزين محلي (اللابتوب)';
+      }
+      if (badge) {
+        badge.textContent = connected ? 'Supabase مفعّل' : 'وضع اللابتوب المحلي';
+      }
     }
 
-    function copyCustomerUrl() {
-      const url = getResolvedCustomerUrl();
-      const tempInput = document.createElement('input');
-      tempInput.value = url;
-      document.body.appendChild(tempInput);
-      tempInput.select();
+    // -------------------------------------------------------------------------
+    // 5. JSON EXPORT / IMPORT FOR LAPTOP BACKUP
+    // -------------------------------------------------------------------------
+    function exportJsonBackup() {
+      const backup = {
+        cafe: 'JO STORY CAFE',
+        exportedAt: new Date().toISOString(),
+        customers: getCustomers(),
+        requests: getRequests(),
+        activity: getActivity()
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jo-story-cafe-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير نسخة JSON الاحتياطية.', '⬇️');
+    }
+
+    function handleJsonImport(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.customers)) writeJSON(KEYS.CUSTOMERS, parsed.customers);
+          if (Array.isArray(parsed.requests)) writeJSON(KEYS.REQUESTS, parsed.requests);
+          if (Array.isArray(parsed.activity)) writeJSON(KEYS.ACTIVITY, parsed.activity);
+          broadcastUpdate();
+          refreshAllViews();
+          showToast('تم استيراد بيانات النسخة الاحتياطية.', '⬆️');
+        } catch (err) {
+          showToast('ملف JSON غير صالح.', '⚠️');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. VIEW SWITCHING & QR URL HANDLING
+    // -------------------------------------------------------------------------
+    function switchView(viewName) {
+      const isCustomer = viewName === 'customer';
+      document.getElementById('view-cashier').classList.toggle('hidden', isCustomer);
+      document.getElementById('view-customer').classList.toggle('hidden', !isCustomer);
+
+      const tabCashier = document.getElementById('nav-tab-cashier');
+      const tabCustomer = document.getElementById('nav-tab-customer');
+
+      if (isCustomer) {
+        tabCustomer.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-[#D99B26] text-[#14110F]';
+        tabCashier.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 text-stone-300 hover:text-white';
+        renderCustomerView();
+      } else {
+        tabCashier.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-[#D99B26] text-[#14110F]';
+        tabCustomer.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 text-stone-300 hover:text-white';
+        renderCashierView();
+      }
+    }
+
+    function getCustomerScanUrl() {
+      let customBase = '';
+      try { customBase = (localStorage.getItem(KEYS.BASE_URL) || '').trim(); } catch (e) {}
+      const rawBase = customBase || (window.location.origin + window.location.pathname);
+      const cleanBase = rawBase.split('?')[0].replace(/\/+$/, '');
+      const sep = cleanBase.includes('?') ? '&' : '?';
+      return `${cleanBase}${sep}mode=customer`;
+    }
+
+    function handleBaseUrlChange(val) {
+      try { localStorage.setItem(KEYS.BASE_URL, val.trim()); } catch (e) {}
+      renderQRStand();
+    }
+
+    function renderQRStand() {
+      const scanUrl = getCustomerScanUrl();
+      const qrBox = document.getElementById('stand-qr-box');
+      const urlText = document.getElementById('stand-target-url-text');
+      if (qrBox) qrBox.innerHTML = QRGenerator.renderSVG(scanUrl);
+      if (urlText) urlText.textContent = scanUrl;
+    }
+
+    function copyCustomerScanLink() {
+      const url = getCustomerScanUrl();
+      const input = document.createElement('input');
+      input.value = url;
+      document.body.appendChild(input);
+      input.select();
       document.execCommand('copy');
-      document.body.removeChild(tempInput);
-      showToast('تم نسخ رابط كارت الولاء للعميل!', '🔗');
+      document.body.removeChild(input);
+      showToast('تم نسخ رابط مسح الـ QR للعميل.', '🔗');
     }
 
-    // =========================================================================
-    // 7. SPLIT-SCREEN LIVE SIMULATOR TOGGLE
-    // =========================================================================
-    function toggleSplitSimulator() {
-      simulatorOpen = !simulatorOpen;
-      const simCol = document.getElementById('col-phone-simulator');
-      const dataCol = document.getElementById('col-cashier-data');
-      const btnLabel = document.getElementById('btn-toggle-sim-label');
-
-      if (simulatorOpen) {
-        simCol.classList.remove('hidden');
-        dataCol.classList.remove('lg:col-span-8');
-        dataCol.classList.add('lg:col-span-4');
-        btnLabel.textContent = 'إغلاق محاكي الموبايل';
-        mountPhoneUI('simulator-phone-mount', true);
-      } else {
-        simCol.classList.add('hidden');
-        dataCol.classList.remove('lg:col-span-4');
-        dataCol.classList.add('lg:col-span-8');
-        btnLabel.textContent = 'محاكي موبايل العميل (تجربة المسح المباشر)';
-      }
-    }
-
-    // =========================================================================
-    // 8. CUSTOMER PHONE UI ENGINE (Self-Registration, 10 Stamps, Geofencing)
-    // =========================================================================
-    function mountPhoneUI(mountId, startWithScanner = false) {
-      const mount = document.getElementById(mountId);
-      const tpl = document.getElementById('customer-phone-template');
-      if (!mount || !tpl) return;
-      mount.innerHTML = '';
-      mount.appendChild(tpl.content.cloneNode(true));
-      renderBrandLogos();
-
-      let activePhone = null;
-      try { activePhone = localStorage.getItem(STORAGE_KEYS.ACTIVE_PHONE); } catch (e) {}
-
-      if (activePhone) {
-        renderActiveCustomerPhone();
-      } else if (startWithScanner) {
-        showPhoneScreen('scanner');
-      } else {
-        showPhoneScreen('register');
-      }
-    }
-
-    function showPhoneScreen(screenName) {
-      ['scanner', 'register', 'card'].forEach(s => {
-        const el = document.querySelector(`[data-screen="${s}"]`);
-        if (el) {
-          if (s === screenName) el.classList.remove('hidden');
-          else el.classList.add('hidden');
-        }
-      });
-    }
-
-    function triggerSimulatedCameraScan() {
-      playChime('arrival');
-      showPhoneScreen('register');
-    }
-
-    function normalizePhone(raw) {
-      const arabic = '٠١٢٣٤٥٦٧٨٩';
-      return String(raw)
-        .replace(/[٠-٩]/g, d => arabic.indexOf(d))
+    // -------------------------------------------------------------------------
+    // 7. CUSTOMER REGISTRATION & STAMP REQUEST FLOW (No self-stamping)
+    // -------------------------------------------------------------------------
+    function normalizePhoneNumber(input) {
+      const arDigits = '٠١٢٣٤٥٦٧٨٩';
+      return String(input || '')
+        .replace(/[٠-٩]/g, ch => String(arDigits.indexOf(ch)))
         .replace(/\s+/g, '')
         .replace(/[^0-9+]/g, '');
     }
 
-    function submitCustomerSelfRegistration(event) {
+    function handleCustomerRegisterSubmit(event) {
       event.preventDefault();
-      const nameInput = document.querySelector('[data-input="name"]');
-      const phoneInput = document.querySelector('[data-input="phone"]');
-      const name = (nameInput?.value || '').trim();
-      const phone = normalizePhone(phoneInput?.value || '');
+      const nameVal = (document.getElementById('cust-reg-name')?.value || '').trim();
+      const phoneVal = normalizePhoneNumber(document.getElementById('cust-reg-phone')?.value || '');
 
-      if (!name || phone.length < 6) {
-        showToast('من فضلك اكتب اسمك ورقم موبايل صحيح', '⚠️');
+      if (!nameVal || phoneVal.length < 6) {
+        showToast('يرجى إدخال الاسم ورقم التليفون بشكل صحيح.', '⚠️');
         return;
       }
 
-      const customers = loadCustomers();
-      let customer = customers.find(c => c.phone === phone);
-      let eventMsg = '';
+      const customers = getCustomers();
+      let customer = customers.find(c => c.phone === phoneVal);
+      const now = Date.now();
 
-      if (customer) {
-        // Returning customer -> add next stamp automatically
-        customer.name = name;
-        if (customer.visits < 10) customer.visits += 1;
-        customer.lastVisit = Date.now();
-        eventMsg = customer.visits === 10
-          ? `🎉 العميل ${customer.name} (${customer.phone}) وصل للزيارة رقم 10! مستحق مشروب هدية + خصم 20%`
-          : `🔔 عميل عائد مسح الـ QR: ${customer.name} (${customer.phone}) - زيارة رقم ${customer.visits}`;
-      } else {
-        // New customer -> create VIP card with Stamp #1
-        const randomNum = Math.floor(1000 + Math.random() * 9000);
+      if (!customer) {
         customer = {
-          phone,
-          name,
-          memberId: `JO-${randomNum}`,
-          visits: 1,
-          cyclesCompleted: 0,
-          lastVisit: Date.now()
+          phone: phoneVal,
+          name: nameVal,
+          code: 'JO-' + Math.floor(1000 + Math.random() * 9000),
+          stamps: 0,
+          redeemedCount: 0,
+          createdAt: now,
+          lastSeenAt: now
         };
         customers.unshift(customer);
-        eventMsg = `🔔 عميل جديد سجّل الآن: ${customer.name} (${customer.phone}) - زيارة رقم 1`;
+        saveCustomers(customers);
+        logActivity(`عميل جديد سجّل عبر الكارت: ${customer.name} (${customer.phone})`);
+      } else {
+        customer.name = nameVal;
+        customer.lastSeenAt = now;
+        saveCustomers(customers);
+        logActivity(`دخول العميل على الكارت: ${customer.name} (${customer.phone})`);
       }
 
-      saveCustomers(customers, true);
-      try { localStorage.setItem(STORAGE_KEYS.ACTIVE_PHONE, phone); } catch (e) {}
-
-      pushFeedEvent(eventMsg);
-      renderCashierCustomers();
-      renderActiveCustomerPhone(true);
-      if (customer.visits === 10) playChime('celebrate');
+      writeJSON(KEYS.ACTIVE_PHONE, phoneVal);
+      renderCustomerView();
+      renderCashierView();
+      showToast(`أهلاً ${customer.name}، تم فتح كارتك بنجاح.`, '☕');
     }
 
-    function renderActiveCustomerPhone(animateLatest = false) {
-      let activePhone = null;
-      try { activePhone = localStorage.getItem(STORAGE_KEYS.ACTIVE_PHONE); } catch (e) {}
+    function switchCustomerAccount() {
+      try { localStorage.removeItem(KEYS.ACTIVE_PHONE); } catch (e) {}
+      const nameInput = document.getElementById('cust-reg-name');
+      const phoneInput = document.getElementById('cust-reg-phone');
+      if (nameInput) nameInput.value = '';
+      if (phoneInput) phoneInput.value = '';
+      renderCustomerView();
+    }
+
+    function requestTodayStamp() {
+      const activePhone = readJSON(KEYS.ACTIVE_PHONE, null);
       if (!activePhone) return;
 
-      const customers = loadCustomers();
+      const customers = getCustomers();
       const customer = customers.find(c => c.phone === activePhone);
-      if (!customer) {
-        resetCustomerSession();
+      if (!customer) return;
+
+      if (customer.stamps >= 10) {
+        showToast('كارتك مكتمل (١٠/١٠) ومستعد لصرف الهدية عند الكاشير.', '🎁');
         return;
       }
 
-      showPhoneScreen('card');
+      const requests = getRequests();
+      const alreadyPending = requests.find(r => r.phone === customer.phone && r.status === 'pending');
+      if (alreadyPending) {
+        showToast('يوجد طلب ختم معلق بالفعل في انتظار موافقة الكاشير.', '⏳');
+        renderCustomerView();
+        return;
+      }
 
-      const setField = (key, val) => {
-        const el = document.querySelector(`[data-field="${key}"]`);
-        if (el) el.textContent = val;
+      const newReq = {
+        id: 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        phone: customer.phone,
+        name: customer.name,
+        requestedAt: Date.now(),
+        status: 'pending'
       };
 
-      setField('name', customer.name);
-      setField('phone', customer.phone);
-      setField('redeemed', customer.cyclesCompleted || 0);
-      setField('count', `${customer.visits} / 10`);
-      setField('member-id', customer.memberId || 'JO-VIP');
+      requests.unshift(newReq);
+      saveRequests(requests);
+      logActivity(`طلب ختم جديد من ${customer.name} (${customer.phone}) بانتظار موافقة الكاشير`);
+      renderCustomerView();
+      renderCashierView();
+      showToast('تم إرسال طلب الختم للكاشير؛ سيتم إضافته بعد الموافقة.', '⏳');
+    }
 
-      const barEl = document.querySelector('[data-field="bar"]');
-      if (barEl) barEl.style.width = `${Math.min(100, (customer.visits / 10) * 100)}%`;
+    // -------------------------------------------------------------------------
+    // 8. CASHIER APPROVAL, REJECTION & 10TH VISIT REWARD REDEMPTION
+    // -------------------------------------------------------------------------
+    function approveStampRequest(requestId) {
+      const requests = getRequests();
+      const req = requests.find(r => r.id === requestId && r.status === 'pending');
+      if (!req) return;
 
-      const remaining = 10 - customer.visits;
-      const rewardBox = document.querySelector('[data-field="reward-box"]');
-      const nextBtn = document.querySelector('[data-field="next-visit-btn"]');
+      const customers = getCustomers();
+      const customer = customers.find(c => c.phone === req.phone);
+      if (!customer) return;
 
-      if (customer.visits >= 10) {
-        setField('status', '🎉 مبروك! وصلت للزيارة 10 (مشروب هدية + 20%)');
-        if (rewardBox) rewardBox.classList.remove('hidden');
-        if (nextBtn) nextBtn.classList.add('hidden');
+      req.status = 'approved';
+      req.decidedAt = Date.now();
+
+      if (customer.stamps < 10) {
+        customer.stamps += 1;
+      }
+      customer.lastSeenAt = Date.now();
+
+      saveCustomers(customers);
+      saveRequests(requests);
+
+      if (customer.stamps === 10) {
+        logActivity(`تمت الموافقة وإضافة الختم العاشر للعميل ${customer.name} (${customer.phone}) — مستحق مشروب هدية + خصم ٢٠٪`);
       } else {
-        setField('status', remaining === 1 ? 'فاضلك زيارة واحدة بس على هديتك!' : `فاضلك ${remaining} زيارات على مشروبك الهدية!`);
-        if (rewardBox) rewardBox.classList.add('hidden');
-        if (nextBtn) nextBtn.classList.remove('hidden');
+        logActivity(`وافق الكاشير وأضاف ختم زيارة للعميل ${customer.name} (${customer.phone}) — الإجمالي ${customer.stamps}/١٠`);
       }
 
-      // Render 10 Stamps Grid
-      const grid = document.querySelector('[data-field="stamps-grid"]');
-      if (grid) {
-        grid.innerHTML = '';
-        for (let i = 1; i <= 10; i++) {
-          const stamped = i <= customer.visits;
-          const isTenth = i === 10;
-          const cell = document.createElement('div');
-          if (stamped) {
-            cell.className = `aspect-square rounded-2xl flex flex-col items-center justify-center border-2 shadow-sm ${
-              isTenth ? 'bg-[#F5A623] border-[#111111] text-[#111111]' : 'bg-[#111111] border-[#F5A623] text-[#F5A623]'
-            } ${animateLatest && i === customer.visits ? 'animate-stamp' : ''}`;
-            cell.innerHTML = `
-              <span class="text-sm leading-none">${isTenth ? '🎁' : '☕'}</span>
-              <span class="text-[9px] font-black mt-0.5">${isTenth ? 'هدية!' : '#' + i}</span>
-            `;
-          } else {
-            cell.className = `aspect-square rounded-2xl flex flex-col items-center justify-center border-2 border-dashed ${
-              isTenth ? 'border-[#F5A623] bg-[#F5A623]/15 text-[#111111]' : 'border-stone-300 bg-white text-stone-400'
-            }`;
-            cell.innerHTML = `
-              <span class="text-[11px] font-black">${isTenth ? '🎁 10' : i}</span>
-              <span class="text-[8px] font-bold">${isTenth ? '20%+كوب' : 'فارغ'}</span>
-            `;
-          }
-          grid.appendChild(cell);
-        }
-      }
+      refreshAllViews();
+      showToast(`تمت الموافقة وإضافة ختم لـ ${customer.name} (${customer.stamps}/10).`, '✅');
     }
 
-    function logNextCustomerVisit() {
-      let activePhone = null;
-      try { activePhone = localStorage.getItem(STORAGE_KEYS.ACTIVE_PHONE); } catch (e) {}
-      if (!activePhone) return;
+    function rejectStampRequest(requestId) {
+      const requests = getRequests();
+      const req = requests.find(r => r.id === requestId && r.status === 'pending');
+      if (!req) return;
 
-      const customers = loadCustomers();
-      const customer = customers.find(c => c.phone === activePhone);
-      if (!customer || customer.visits >= 10) return;
+      req.status = 'rejected';
+      req.decidedAt = Date.now();
 
-      customer.visits += 1;
-      customer.lastVisit = Date.now();
-      saveCustomers(customers, true);
+      saveRequests(requests);
+      logActivity(`تم رفض طلب الختم للعميل ${req.name} (${req.phone})`);
+      refreshAllViews();
+      showToast(`تم رفض طلب الختم لـ ${req.name}.`, '❌');
+    }
 
-      const msg = customer.visits === 10
-        ? `🎉 العميل ${customer.name} (${customer.phone}) وصل للزيارة رقم 10! مستحق مشروب هدية + خصم 20%`
-        : `☕ العميل ${customer.name} (${customer.phone}) سجل زيارة رقم ${customer.visits}`;
+    function redeemTenthVisitReward(phone) {
+      const customers = getCustomers();
+      const customer = customers.find(c => c.phone === phone);
+      if (!customer || customer.stamps < 10) return;
 
-      pushFeedEvent(msg);
+      customer.stamps = 0;
+      customer.redeemedCount = (customer.redeemedCount || 0) + 1;
+      customer.lastSeenAt = Date.now();
+
+      saveCustomers(customers);
+      logActivity(`تم صرف مكافأة الزيارة العاشرة (مشروب هدية + خصم ٢٠٪) للعميل ${customer.name} (${customer.phone}) وبدء دورة جديدة`);
+      refreshAllViews();
+      showToast(`تم صرف المكافأة للعميل ${customer.name} وبدء كارت جديد.`, '🎁');
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. RENDERERS FOR CASHIER & CUSTOMER VIEWS
+    // -------------------------------------------------------------------------
+    function formatArabicTime(ts) {
+      if (!ts) return '';
+      return new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderCashierView() {
+      const customers = getCustomers();
+      const requests = getRequests();
+      const pending = requests.filter(r => r.status === 'pending');
+      const readyCount = customers.filter(c => c.stamps >= 10).length;
+      const redeemedSum = customers.reduce((acc, c) => acc + (c.redeemedCount || 0), 0);
+
+      document.getElementById('kpi-total-customers').textContent = customers.length;
+      document.getElementById('kpi-pending-requests').textContent = pending.length;
+      document.getElementById('kpi-ready-rewards').textContent = readyCount;
+      document.getElementById('kpi-redeemed-total').textContent = redeemedSum;
+      document.getElementById('pending-badge-count').textContent = `${pending.length} طلب`;
+
+      renderPendingRequests(pending, customers);
       renderCashierCustomers();
-      renderActiveCustomerPhone(true);
-      if (customer.visits === 10) playChime('celebrate');
+      renderActivityFeed();
+      renderQRStand();
     }
 
-    function resetCustomerSession() {
-      try { localStorage.removeItem(STORAGE_KEYS.ACTIVE_PHONE); } catch (e) {}
-      const nameInput = document.querySelector('[data-input="name"]');
-      const phoneInput = document.querySelector('[data-input="phone"]');
-      if (nameInput) nameInput.value = '';
-      if (phoneInput) phoneInput.value = '';
-      showPhoneScreen(simulatorOpen ? 'scanner' : 'register');
-    }
-
-    // Geofencing proximity push inside Customer Phone
-    let wasNearCafe = false;
-    function handleCustomerDistanceSlide(val) {
-      const dist = parseInt(val, 10);
-      const distLabel = document.querySelector('[data-field="geo-dist"]');
-      if (distLabel) distLabel.textContent = `${dist} م`;
-      const isNear = dist <= 200;
-      if (isNear && !wasNearCafe) {
-        triggerCustomerProximityPush();
-      }
-      wasNearCafe = isNear;
-    }
-
-    function triggerCustomerProximityPush() {
-      let activePhone = null;
-      try { activePhone = localStorage.getItem(STORAGE_KEYS.ACTIVE_PHONE); } catch (e) {}
-      const customer = loadCustomers().find(c => c.phone === activePhone);
-      const firstName = customer ? customer.name.split(' ')[0] : 'فندم';
-      const remaining = customer ? Math.max(1, 10 - customer.visits) : 3;
-
-      const msg = (customer && customer.visits >= 10)
-        ? `يا ${firstName} مشروبك الهدية + خصم 20% مستنيينك جوه JO STORY CAFE دلوقتي! ☕🎁`
-        : `يا ${firstName} قهوتك مستنياك عندنا في JO STORY CAFE، فاضلك ${remaining} زيارات بس على هديتك ☕`;
-
-      showLiveBanner(msg, 'JO STORY CAFE • إشعار قريب منك 📍', '📍');
-    }
-
-    // =========================================================================
-    // 9. CASHIER DASHBOARD RENDERING & ACTIONS
-    // =========================================================================
-    function renderCashierFeed() {
-      const container = document.getElementById('cashier-live-feed');
+    function renderPendingRequests(pendingList, customersList) {
+      const container = document.getElementById('pending-requests-list');
       if (!container) return;
-      const feed = loadFeed();
-      container.innerHTML = '';
 
-      if (feed.length === 0) {
+      if (pendingList.length === 0) {
         container.innerHTML = `
-          <div class="bg-[#F7F3EB] rounded-2xl p-4 text-center text-xs text-stone-600 font-bold">
-            في انتظار مسح العميل للـ QR... أول ما يكتب اسمه ورقمه هيظهر هنا فوراً!
+          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-4 text-center text-xs text-stone-400 font-bold">
+            لا توجد طلبات ختم معلّقة حالياً.
           </div>
         `;
         return;
       }
 
-      feed.forEach((evt, index) => {
-        const div = document.createElement('div');
-        div.className = `flex items-center justify-between p-3 rounded-2xl border text-xs ${
-          index === 0
-            ? 'bg-[#F5A623]/20 border-[#F5A623] text-[#111111] font-extrabold'
-            : 'bg-[#F7F3EB] border-stone-200 text-stone-800 font-bold'
+      container.innerHTML = '';
+      pendingList.forEach(req => {
+        const cust = customersList.find(c => c.phone === req.phone);
+        const currentStamps = cust ? cust.stamps : 0;
+        const row = document.createElement('div');
+        row.className = 'bg-[#14110F] border border-[#3A302A] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-black text-white">${req.name}</span>
+              <span class="text-xs font-bold text-stone-400" dir="ltr">${req.phone}</span>
+              <span class="text-[11px] font-extrabold bg-[#29221E] text-[#F4B942] px-2 py-0.5 rounded-lg border border-[#3A302A]">
+                أختامه الحالية: ${currentStamps}/10
+              </span>
+            </div>
+            <p class="text-[11px] text-stone-500">وقت الطلب: ${formatArabicTime(req.requestedAt)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="approveStampRequest('${req.id}')"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition">
+              ✅ موافقة وإضافة ختم
+            </button>
+            <button onclick="rejectStampRequest('${req.id}')"
+              class="px-3 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-700/60 text-xs font-black transition">
+              ❌ رفض
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderCashierCustomers() {
+      const container = document.getElementById('cashier-customers-list');
+      if (!container) return;
+
+      const q = (document.getElementById('cashier-customer-search')?.value || '').trim().toLowerCase();
+      const all = getCustomers();
+      const filtered = q
+        ? all.filter(c => c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q))
+        : all;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-5 text-center text-xs text-stone-400 font-bold">
+            ${all.length === 0 ? 'لم يسجل أي عميل بعد.' : 'لا توجد نتائج مطابقة للبحث.'}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(c => {
+        const isTenthReady = c.stamps >= 10;
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-3 ${
+          isTenthReady
+            ? 'bg-emerald-950/40 border-emerald-500/60'
+            : 'bg-[#14110F] border-[#3A302A]'
         }`;
+
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-black text-sm text-white">${c.name}</span>
+              <span class="text-xs font-bold text-stone-400" dir="ltr">${c.phone}</span>
+              <span class="text-[10px] font-mono bg-[#29221E] text-stone-300 px-2 py-0.5 rounded border border-[#3A302A]">${c.code || ''}</span>
+            </div>
+            <div class="text-xs font-extrabold flex items-center gap-3 flex-wrap">
+              <span class="${isTenthReady ? 'text-emerald-300' : 'text-[#F4B942]'}">
+                الأختام: ${c.stamps} / 10
+              </span>
+              <span class="text-stone-400">هدايا مصروفة: ${c.redeemedCount || 0}</span>
+              ${isTenthReady ? '<span class="text-emerald-400">• مستحق: مشروب هدية + خصم ٢٠٪</span>' : ''}
+            </div>
+          </div>
+          <div>
+            ${
+              isTenthReady
+                ? `<button onclick="redeemTenthVisitReward('${c.phone}')"
+                     class="px-3.5 py-2 rounded-xl bg-[#F4B942] hover:bg-[#D99B26] text-[#14110F] text-xs font-black transition shadow">
+                     🎁 صرف المكافأة (هدية + ٢٠٪)
+                   </button>`
+                : `<span class="text-[11px] font-bold text-stone-500 bg-[#1E1916] px-3 py-1.5 rounded-xl border border-[#3A302A] inline-block">
+                     متبقي ${10 - c.stamps} أختام
+                   </span>`
+            }
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderActivityFeed() {
+      const container = document.getElementById('cashier-activity-feed');
+      if (!container) return;
+      const items = getActivity();
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-4 text-center text-xs text-stone-400 font-bold">
+            لا توجد إشعارات أو أنشطة مسجلة حتى الآن.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'bg-[#14110F] border border-[#3A302A] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
         div.innerHTML = `
-          <span class="leading-relaxed">${evt.message}</span>
-          <span class="text-[11px] text-stone-500 shrink-0 mr-2">${evt.time || ''}</span>
+          <span class="font-bold text-stone-200 leading-relaxed">${item.text}</span>
+          <span class="text-[11px] text-stone-500 shrink-0">${item.time}</span>
         `;
         container.appendChild(div);
       });
     }
 
-    function renderCashierCustomers() {
-      const listEl = document.getElementById('cashier-customers-list');
-      const countBadge = document.getElementById('customers-count-badge');
-      if (!listEl) return;
+    function renderCustomerView() {
+      const activePhone = readJSON(KEYS.ACTIVE_PHONE, null);
+      const customers = getCustomers();
+      const customer = activePhone ? customers.find(c => c.phone === activePhone) : null;
 
-      const all = loadCustomers();
-      if (countBadge) countBadge.textContent = `${all.length} عملاء`;
+      const regBox = document.getElementById('customer-register-box');
+      const cardBox = document.getElementById('customer-card-box');
 
-      const query = (document.getElementById('customer-search-input')?.value || '').trim().toLowerCase();
-      const filtered = query
-        ? all.filter(c => c.name.toLowerCase().includes(query) || c.phone.includes(query))
-        : all;
-
-      listEl.innerHTML = '';
-      if (filtered.length === 0) {
-        listEl.innerHTML = `<p class="text-xs text-stone-500 text-center py-6">لا يوجد عملاء مطابقين للبحث.</p>`;
+      if (!customer) {
+        regBox.classList.remove('hidden');
+        cardBox.classList.add('hidden');
         return;
       }
 
-      filtered.forEach(c => {
-        const isRewardReady = c.visits >= 10;
-        const card = document.createElement('div');
-        card.className = `p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
-          isRewardReady ? 'bg-emerald-50 border-emerald-400' : 'bg-[#F7F3EB] border-stone-200'
-        }`;
+      regBox.classList.add('hidden');
+      cardBox.classList.remove('hidden');
 
-        card.innerHTML = `
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-black text-sm text-[#111111]">${c.name}</span>
-              <span class="text-xs font-bold text-stone-500" dir="ltr">${c.phone}</span>
-              <span class="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-stone-200 text-stone-600">${c.memberId || 'VIP'}</span>
-            </div>
-            <div class="text-xs font-extrabold mt-1 ${isRewardReady ? 'text-emerald-700' : 'text-stone-700'}">
-              الأختام الحالية: <span class="text-[#111111]">${c.visits} / 10</span> • هدايا مصروفة: ${c.cyclesCompleted || 0}
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            ${
-              isRewardReady
-                ? `<button onclick="cashierRedeemReward('${c.phone}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition">
-                     🎁 صرف المشروب الهدية + 20%
-                   </button>`
-                : `<button onclick="cashierAddStamp('${c.phone}')" class="px-3 py-2 rounded-xl bg-[#111111] hover:bg-stone-800 text-[#F5A623] text-xs font-extrabold transition">
-                     + ختم زيارة
-                   </button>`
-            }
-          </div>
-        `;
-        listEl.appendChild(card);
-      });
+      document.getElementById('card-cust-name').textContent = customer.name;
+      document.getElementById('card-cust-phone').textContent = customer.phone;
+      document.getElementById('card-cust-redeemed').textContent = customer.redeemedCount || 0;
+      document.getElementById('card-member-code').textContent = customer.code || '';
+      document.getElementById('card-stamps-count').textContent = `${customer.stamps} / 10`;
+
+      const remaining = Math.max(0, 10 - customer.stamps);
+      document.getElementById('card-remaining-text').textContent =
+        remaining === 0 ? 'مبروك! وصلت للهدية' : `فاضلك ${remaining} ${remaining === 1 ? 'زيارة' : 'زيارات'} على الهدية`;
+
+      document.getElementById('card-progress-bar').style.width = `${Math.min(100, (customer.stamps / 10) * 100)}%`;
+
+      // Render 10 Stamp Slots
+      const grid = document.getElementById('card-stamps-grid');
+      grid.innerHTML = '';
+      for (let i = 1; i <= 10; i++) {
+        const stamped = i <= customer.stamps;
+        const tenth = i === 10;
+        const slot = document.createElement('div');
+        if (stamped) {
+          slot.className = `aspect-square rounded-2xl flex flex-col items-center justify-center border-2 animate-stamp-confirm ${
+            tenth
+              ? 'bg-[#F4B942] border-white text-[#14110F]'
+              : 'bg-[#D99B26] border-[#F7D88B] text-[#14110F]'
+          }`;
+          slot.innerHTML = `
+            <span class="text-base leading-none">${tenth ? '🎁' : '☕'}</span>
+            <span class="text-[10px] font-black mt-1">${tenth ? 'هدية' : '#' + i}</span>
+          `;
+        } else {
+          slot.className = `aspect-square rounded-2xl flex flex-col items-center justify-center border border-dashed ${
+            tenth ? 'border-[#F4B942] bg-[#29221E] text-[#F4B942]' : 'border-[#3A302A] bg-[#14110F] text-stone-500'
+          }`;
+          slot.innerHTML = `
+            <span class="text-xs font-black">${tenth ? '🎁 ١٠' : i}</span>
+            <span class="text-[9px] font-bold mt-0.5">${tenth ? 'هدية+٢٠٪' : 'ختم'}</span>
+          `;
+        }
+        grid.appendChild(slot);
+      }
+
+      // Reward banner & pending request status
+      const rewardBanner = document.getElementById('card-reward-ready-banner');
+      const pendingBox = document.getElementById('card-pending-status-box');
+      const reqBtn = document.getElementById('btn-request-stamp');
+
+      rewardBanner.classList.toggle('hidden', customer.stamps < 10);
+
+      const pendingReq = getRequests().find(r => r.phone === customer.phone && r.status === 'pending');
+      if (pendingReq) {
+        pendingBox.classList.remove('hidden');
+        document.getElementById('card-pending-status-text').textContent =
+          `⏳ تم إرسال طلب زيارة اليوم (${formatArabicTime(pendingReq.requestedAt)}) — بانتظار موافقة الكاشير.`;
+        reqBtn.disabled = true;
+        reqBtn.classList.add('opacity-60', 'cursor-not-allowed');
+      } else {
+        pendingBox.classList.add('hidden');
+        reqBtn.disabled = customer.stamps >= 10;
+        reqBtn.classList.toggle('opacity-60', customer.stamps >= 10);
+        reqBtn.classList.toggle('cursor-not-allowed', customer.stamps >= 10);
+      }
     }
 
-    function cashierAddStamp(phone) {
-      const customers = loadCustomers();
-      const c = customers.find(x => x.phone === phone);
-      if (!c || c.visits >= 10) return;
-
-      c.visits += 1;
-      c.lastVisit = Date.now();
-      saveCustomers(customers, true);
-
-      const msg = c.visits === 10
-        ? `🎉 العميل ${c.name} (${c.phone}) وصل للزيارة رقم 10! مستحق مشروب هدية + خصم 20%`
-        : `☕ تم إضافة ختم للعميل ${c.name} (${c.phone}) - زيارة رقم ${c.visits}`;
-
-      pushFeedEvent(msg);
-      renderCashierCustomers();
-      renderActiveCustomerPhone(true);
-      if (c.visits === 10) playChime('celebrate');
+    function refreshAllViews() {
+      renderLogos();
+      updateStorageBadges();
+      renderCashierView();
+      if (!document.getElementById('view-customer').classList.contains('hidden')) {
+        renderCustomerView();
+      }
     }
 
-    function cashierRedeemReward(phone) {
-      const customers = loadCustomers();
-      const c = customers.find(x => x.phone === phone);
-      if (!c || c.visits < 10) return;
-
-      c.visits = 0;
-      c.cyclesCompleted = (c.cyclesCompleted || 0) + 1;
-      c.lastVisit = Date.now();
-      saveCustomers(customers, true);
-
-      const msg = `🎁 تم صرف المشروب الهدية + خصم 20% للعميل ${c.name} (${c.phone}) وبدء كارت جديد`;
-      pushFeedEvent(msg);
-      renderCashierCustomers();
-      renderActiveCustomerPhone(false);
-      playChime('celebrate');
-      showToast(`تم صرف الهدية وخصم 20% للعميل ${c.name}!`, '🎁');
+    // -------------------------------------------------------------------------
+    // 10. TOAST & INITIAL BOOT
+    // -------------------------------------------------------------------------
+    let toastTimeout = null;
+    function showToast(message, icon = '☕') {
+      const el = document.getElementById('app-toast');
+      document.getElementById('app-toast-text').textContent = message;
+      document.getElementById('app-toast-icon').textContent = icon;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add('hidden'), 3600);
     }
 
-    // =========================================================================
-    // 10. INITIALIZATION ON WINDOW LOAD (Guaranteed zero white screen)
-    // =========================================================================
+    function hideToast() {
+      document.getElementById('app-toast').classList.add('hidden');
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
-      renderBrandLogos();
+      renderLogos();
+      updateStorageBadges();
+
+      try {
+        const savedBase = localStorage.getItem(KEYS.BASE_URL) || '';
+        const baseInput = document.getElementById('qr-base-url-input');
+        if (baseInput && savedBase) baseInput.value = savedBase;
+      } catch (e) {}
+
+      const sbCfg = getSupabaseConfig();
+      if (sbCfg) {
+        const u = document.getElementById('sb-url-input');
+        const k = document.getElementById('sb-key-input');
+        if (u && sbCfg.url) u.value = sbCfg.url;
+        if (k && sbCfg.key) k.value = sbCfg.key;
+      }
 
       const params = new URLSearchParams(window.location.search);
-      isStandaloneCustomerMode = params.get('mode') === 'customer';
-
-      if (isStandaloneCustomerMode) {
-        // Pure Customer Screen (Opened when scanning QR on customer's phone)
-        document.getElementById('cashier-header').classList.add('hidden');
-        document.getElementById('cashier-workspace').classList.add('hidden');
-        document.getElementById('standalone-customer-workspace').classList.remove('hidden');
-
-        // Returning customer on the same phone automatically earns their next visit on scan
-        let existingPhone = null;
-        try { existingPhone = localStorage.getItem(STORAGE_KEYS.ACTIVE_PHONE); } catch (e) {}
-        mountPhoneUI('standalone-phone-mount', false);
-
-        if (existingPhone) {
-          const customers = loadCustomers();
-          const returning = customers.find(c => c.phone === existingPhone);
-          if (returning && returning.visits < 10) {
-            returning.visits += 1;
-            returning.lastVisit = Date.now();
-            saveCustomers(customers, true);
-            const msg = returning.visits === 10
-              ? `🎉 العميل ${returning.name} (${returning.phone}) وصل للزيارة رقم 10! مستحق مشروب هدية + خصم 20%`
-              : `🔔 عميل عائد مسح الـ QR: ${returning.name} (${returning.phone}) - زيارة رقم ${returning.visits}`;
-            pushFeedEvent(msg);
-            renderActiveCustomerPhone(true);
-          }
-        }
+      if (params.get('mode') === 'customer') {
+        switchView('customer');
       } else {
-        // Cashier & Manager Dashboard
-        let savedHost = '';
-        try { savedHost = localStorage.getItem(STORAGE_KEYS.CUSTOM_HOST) || ''; } catch (e) {}
-        const hostInput = document.getElementById('custom-host-url-input');
-        if (hostInput && savedHost) hostInput.value = savedHost;
+        switchView('cashier');
+      }
 
-        refreshCashierQR();
-        renderCashierFeed();
-        renderCashierCustomers();
+      if (sbCfg && sbCfg.url && sbCfg.key) {
+        syncWithSupabase();
       }
     });
   </script>
