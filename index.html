@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
 
   <script>
     if (window.tailwind) {
@@ -15,15 +15,15 @@
         theme: {
           extend: {
             fontFamily: {
-              sans: ['Cairo', 'sans-serif'],
+              sans: ['Cairo', 'Tajawal', 'sans-serif'],
               brand: ['Montserrat', 'sans-serif'],
             },
             colors: {
               espresso: {
-                dark: '#14110F',
-                card: '#1E1916',
-                elevated: '#29221E',
-                border: '#3A302A',
+                dark: '#120E0C',
+                card: '#1C1613',
+                elevated: '#261E1A',
+                border: '#382D27',
               },
               amberjo: {
                 main: '#D99B26',
@@ -40,24 +40,32 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-      background-color: #14110F;
+      font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+      background-color: #120E0C;
       color: #F7F3EB;
       margin: 0;
       overflow-x: hidden;
     }
 
     @keyframes stampConfirm {
-      0% { transform: scale(0.4) rotate(-10deg); opacity: 0; }
-      70% { transform: scale(1.12) rotate(3deg); opacity: 1; }
+      0% { transform: scale(0.45) rotate(-10deg); opacity: 0; }
+      70% { transform: scale(1.1) rotate(3deg); opacity: 1; }
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
     .animate-stamp-confirm {
       animation: stampConfirm 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 185, 66, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(244, 185, 66, 0); }
+    }
+    .animate-pending-glow {
+      animation: pulseGlow 2s infinite;
+    }
+
     @media print {
-      body { background: #FFFFFF !important; color: #14110F !important; }
+      body { background: #FFFFFF !important; color: #120E0C !important; }
       body * { visibility: hidden; }
       #printable-stand-card, #printable-stand-card * { visibility: visible; }
       #printable-stand-card {
@@ -67,18 +75,18 @@
         width: 360px;
         height: fit-content;
         background: #FFFFFF !important;
-        color: #14110F !important;
-        border: 3px solid #14110F !important;
+        color: #120E0C !important;
+        border: 3px solid #120E0C !important;
         box-shadow: none !important;
       }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#14110F] text-[#F7F3EB]">
+<body class="min-h-screen flex flex-col bg-[#120E0C] text-[#F7F3EB]">
 
-  <!-- Top Feedback Banner -->
+  <!-- Feedback Toast -->
   <div id="app-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md hidden">
-    <div id="app-toast-box" class="bg-[#1E1916] text-[#F7F3EB] border border-[#D99B26] rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+    <div class="bg-[#1C1613] text-[#F7F3EB] border border-[#D99B26] rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <span id="app-toast-icon" class="text-lg shrink-0">☕</span>
         <p id="app-toast-text" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
@@ -87,373 +95,469 @@
     </div>
   </div>
 
+  <!-- Confirmation Modal (Replaces native confirm/alert) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-[#1C1613] border border-[#D99B26] rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-[#261E1A] border border-[#382D27] flex items-center justify-center text-xl">⚠️</div>
+      <h3 id="confirm-modal-title" class="text-base font-black text-white">تأكيد الإجراء</h3>
+      <p id="confirm-modal-desc" class="text-xs text-stone-300 leading-relaxed"></p>
+      <div class="flex gap-2.5 pt-2">
+        <button id="confirm-modal-ok" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs transition">
+          نعم، تنفيذ
+        </button>
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-stone-200 font-bold text-xs border border-[#382D27] transition">
+          إلغاء
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden Inputs for Logo & JSON Backup Import -->
   <input type="file" id="logo-upload-input" accept="image/*" class="hidden" onchange="handleLogoFile(event)" />
   <input type="file" id="json-import-input" accept="application/json" class="hidden" onchange="handleJsonImport(event)" />
 
   <!-- =========================================================================
-       TOP NAVIGATION BAR (Clean view switcher between Cashier & Customer)
+       MODE A: CUSTOMER / GUEST LOYALTY CARD ONLY (?mode=customer)
+       Strictly isolated: NO top admin navbar, NO switcher, NO customer list,
+       NO server settings, and NO direct stamp increment controls.
        ========================================================================= -->
-  <header id="main-topbar" class="bg-[#1E1916]/95 backdrop-blur border-b border-[#3A302A] sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- Brand Identity -->
-      <div class="flex items-center gap-3">
-        <div class="jo-logo-container w-11 h-11 rounded-2xl bg-white border border-[#D99B26]/60 p-1 flex items-center justify-center overflow-hidden shrink-0 shadow"></div>
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="font-brand text-base sm:text-lg font-black tracking-tight text-white leading-none">
-              JO STORY <span class="text-[#F4B942] text-xs tracking-[0.22em] mr-1">CAFE</span>
-            </span>
-            <span id="storage-mode-pill" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#29221E] text-[#F4B942] border border-[#D99B26]/40">
-              تخزين محلي (اللابتوب)
-            </span>
-          </div>
-          <p class="text-[11px] text-stone-400 font-semibold mt-0.5">نظام الولاء بالـ QR • ١٠ زيارات = مشروب هدية + خصم ٢٠٪</p>
+  <main id="mode-customer-shell" class="hidden flex-1 w-full max-w-md mx-auto px-4 py-8 flex flex-col justify-center">
+
+    <!-- Step 1: Guest Registration Card (Shown if no customer session exists on device) -->
+    <section id="customer-register-box" class="bg-gradient-to-b from-[#1C1613] to-[#16110E] border border-[#382D27] rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5">
+      <div class="text-center space-y-2">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-[#FDFBF7] border-2 border-[#D99B26] p-2 flex items-center justify-center shadow-lg jo-logo-container overflow-hidden"></div>
+        <div class="pt-1">
+          <span class="font-brand text-xl font-black tracking-tight text-white block leading-none">
+            JO STORY <span class="text-[#F4B942] text-xs tracking-[0.25em]">CAFE</span>
+          </span>
+          <h1 class="text-lg font-black text-[#F7D88B] mt-2">أهلاً بك في برنامج الولاء</h1>
         </div>
-      </div>
-
-      <!-- Clean View Switcher -->
-      <nav class="flex items-center gap-1.5 bg-[#14110F] p-1 rounded-2xl border border-[#3A302A]">
-        <button id="nav-tab-cashier" onclick="switchView('cashier')"
-          class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-[#D99B26] text-[#14110F]">
-          <span>🖥️</span>
-          <span>شاشة الكاشير والإدارة</span>
-        </button>
-        <button id="nav-tab-customer" onclick="switchView('customer')"
-          class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 text-stone-300 hover:text-white">
-          <span>☕</span>
-          <span>واجهة العميل (الكارت)</span>
-        </button>
-      </nav>
-    </div>
-  </header>
-
-  <!-- =========================================================================
-       VIEW 1: CASHIER & OWNER CONSOLE
-       ========================================================================= -->
-  <main id="view-cashier" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-
-    <!-- Top Summary KPIs -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
-        <span class="text-xs text-stone-400 font-bold block">العملاء المسجلون</span>
-        <span id="kpi-total-customers" class="text-2xl font-black text-white mt-1 block">0</span>
-      </div>
-      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
-        <span class="text-xs text-stone-400 font-bold block">طلبات ختم معلّقة</span>
-        <span id="kpi-pending-requests" class="text-2xl font-black text-[#F4B942] mt-1 block">0</span>
-      </div>
-      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
-        <span class="text-xs text-stone-400 font-bold block">مستحقو هدية (١٠/١٠)</span>
-        <span id="kpi-ready-rewards" class="text-2xl font-black text-emerald-400 mt-1 block">0</span>
-      </div>
-      <div class="bg-[#1E1916] border border-[#3A302A] rounded-2xl p-4">
-        <span class="text-xs text-stone-400 font-bold block">هدايا تم صرفها</span>
-        <span id="kpi-redeemed-total" class="text-2xl font-black text-[#F7D88B] mt-1 block">0</span>
-      </div>
-    </section>
-
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-      <!-- LEFT COLUMN (7 cols): Pending Stamp Requests, Registered Customers, Activity Feed -->
-      <div class="lg:col-span-7 space-y-6">
-
-        <!-- 1. PENDING STAMP APPROVAL QUEUE -->
-        <section class="bg-[#1E1916] border-2 border-[#D99B26]/70 rounded-3xl p-5 shadow-lg space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
-                <span>⏳</span>
-                <span>طلبات الختم المعلقة (في انتظار موافقتك)</span>
-              </h2>
-              <p class="text-xs text-stone-400 mt-0.5">
-                العميل لا يضيف الختم لنفسه؛ راجع الطلب ووافق أو ارفض حسب وجود العميل الفعلي.
-              </p>
-            </div>
-            <span id="pending-badge-count" class="bg-[#D99B26] text-[#14110F] font-black text-xs px-3 py-1 rounded-full shrink-0">
-              0 طلب
-            </span>
-          </div>
-
-          <div id="pending-requests-list" class="space-y-3"></div>
-        </section>
-
-        <!-- 2. REGISTERED CUSTOMERS LIST -->
-        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
-                <span>👥</span>
-                <span>العملاء المسجلون</span>
-              </h2>
-              <p class="text-xs text-stone-400 mt-0.5">
-                عداد الأختام المؤكدة (من ٠ إلى ١٠) وصرف مكافأة الزيارة العاشرة (مشروب هدية + خصم ٢٠٪).
-              </p>
-            </div>
-            <input type="text" id="cashier-customer-search" oninput="renderCashierCustomers()"
-              placeholder="بحث بالاسم أو رقم التليفون..."
-              class="w-full sm:w-64 bg-[#14110F] border border-[#3A302A] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
-          </div>
-
-          <div id="cashier-customers-list" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-0.5"></div>
-        </section>
-
-        <!-- 3. LIVE ACTIVITY & ENTRY NOTIFICATIONS -->
-        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-black text-white flex items-center gap-2">
-              <span>🔔</span>
-              <span>إشعارات دخول العملاء والأنشطة</span>
-            </h2>
-            <button onclick="clearActivityLog()" class="text-xs font-bold text-stone-400 hover:text-[#F4B942] transition">
-              مسح السجل
-            </button>
-          </div>
-          <div id="cashier-activity-feed" class="space-y-2 max-h-60 overflow-y-auto"></div>
-        </section>
-
-      </div>
-
-      <!-- RIGHT COLUMN (5 cols): QR Stand & Database / Storage Settings -->
-      <div class="lg:col-span-5 space-y-6">
-
-        <!-- 4. QR STAND FOR JO STORY CAFE -->
-        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-black text-white">📌 ستاند الـ QR عند الكاشير</h2>
-            <div class="flex items-center gap-1.5">
-              <button onclick="document.getElementById('logo-upload-input').click()"
-                class="px-2.5 py-1.5 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-bold text-[#F7D88B] border border-[#3A302A] transition">
-                تغيير اللوجو
-              </button>
-              <button onclick="resetDefaultLogo()"
-                class="px-2.5 py-1.5 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-bold text-stone-300 border border-[#3A302A] transition"
-                title="استعادة اللوجو الأساسي">
-                افتراضي
-              </button>
-            </div>
-          </div>
-
-          <!-- Printable Stand Card -->
-          <div id="printable-stand-card" class="bg-[#FDFBF7] text-[#14110F] rounded-3xl p-5 border-2 border-[#D99B26] text-center space-y-3">
-            <div class="flex flex-col items-center">
-              <div class="jo-logo-container w-20 h-20 flex items-center justify-center overflow-hidden"></div>
-              <span class="font-brand text-xl font-black tracking-tight text-[#14110F] leading-none mt-1">JO STORY</span>
-              <span class="font-brand text-[10px] font-extrabold tracking-[0.42em] text-stone-700 mt-0.5">CAFE</span>
-            </div>
-
-            <p class="text-xs sm:text-sm font-extrabold text-stone-800 leading-relaxed">
-              امسح الكود وسجّل اسمك ورقمك لفتح كارت ولائك.<br/>
-              الزيارة الـ ١٠: <span class="text-[#B87B12] font-black">مشروب هدية + خصم ٢٠٪</span>
-            </p>
-
-            <div class="inline-flex flex-col items-center bg-white p-3 rounded-2xl border-2 border-[#14110F]">
-              <div id="stand-qr-box" class="w-40 h-40 flex items-center justify-center"></div>
-            </div>
-
-            <p id="stand-target-url-text" class="text-[10px] font-mono text-stone-500 break-all" dir="ltr"></p>
-          </div>
-
-          <!-- Base URL Config for QR -->
-          <div class="space-y-2 pt-1">
-            <label class="block text-xs font-bold text-stone-300">رابط الموقع الأساسي للـ QR (يضيف ?mode=customer تلقائياً):</label>
-            <div class="flex gap-2">
-              <input type="url" id="qr-base-url-input" oninput="handleBaseUrlChange(this.value)"
-                placeholder="https://your-site-url..."
-                class="flex-1 bg-[#14110F] border border-[#3A302A] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
-              <button onclick="copyCustomerScanLink()"
-                class="px-3 py-2 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-extrabold text-[#F4B942] border border-[#3A302A] shrink-0">
-                نسخ الرابط
-              </button>
-            </div>
-            <button onclick="window.print()"
-              class="w-full py-2.5 px-4 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-xs transition flex items-center justify-center gap-2">
-              <span>🖨️</span>
-              <span>طباعة ستاند الكاشير</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- 5. DATABASE / STORAGE & BACKUP PANEL (Local Laptop + Supabase Hook) -->
-        <section class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-5 shadow-lg space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-black text-white">🗄️ ربط قاعدة البيانات والنسخ الاحتياطي</h2>
-            <span id="db-status-badge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500/15 text-[#F4B942] border border-[#D99B26]/40">
-              وضع اللابتوب المحلي
-            </span>
-          </div>
-
-          <p class="text-xs text-stone-400 leading-relaxed">
-            يعمل النظام حالياً بالتخزين المحلي على الجهاز/المتصفح دون أي تكلفة. يمكنك تصدير/استيراد نسخة احتياطية JSON، أو إدخال بيانات <strong class="text-stone-200">Supabase</strong> لربط قاعدة بيانات سحابية مجانية.
-          </p>
-
-          <!-- Local JSON Backup Actions -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="exportJsonBackup()"
-              class="py-2.5 px-3 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-extrabold text-white border border-[#3A302A] transition flex items-center justify-center gap-1.5">
-              <span>⬇️</span>
-              <span>تصدير نسخة JSON</span>
-            </button>
-            <button onclick="document.getElementById('json-import-input').click()"
-              class="py-2.5 px-3 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-xs font-extrabold text-white border border-[#3A302A] transition flex items-center justify-center gap-1.5">
-              <span>⬆️</span>
-              <span>استيراد ملف JSON</span>
-            </button>
-          </div>
-
-          <!-- Supabase Configuration Box -->
-          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-black text-[#F4B942]">إعدادات Supabase (اختياري / للربط السحابي)</span>
-              <button onclick="clearSupabaseConfig()" class="text-[11px] font-bold text-stone-400 hover:text-red-400">
-                فصل / محلي فقط
-              </button>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold text-stone-400 mb-1">Supabase Project URL</label>
-              <input type="url" id="sb-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co"
-                class="w-full bg-[#1E1916] border border-[#3A302A] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold text-stone-400 mb-1">Supabase Anon Key</label>
-              <input type="password" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                class="w-full bg-[#1E1916] border border-[#3A302A] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
-            </div>
-
-            <div class="flex gap-2">
-              <button onclick="saveSupabaseConfig()"
-                class="flex-1 py-2 px-3 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-xs transition">
-                حفظ إعدادات Supabase
-              </button>
-              <button onclick="syncWithSupabase()"
-                class="py-2 px-3 rounded-xl bg-[#29221E] hover:bg-[#3A302A] text-white font-extrabold text-xs border border-[#3A302A] transition">
-                مزامنة الآن
-              </button>
-            </div>
-            <p id="sb-sync-status" class="text-[11px] text-stone-400 font-semibold"></p>
-          </div>
-        </section>
-
-      </div>
-    </div>
-  </main>
-
-  <!-- =========================================================================
-       VIEW 2: CUSTOMER LOYALTY CARD & REGISTRATION VIEW (?mode=customer)
-       ========================================================================= -->
-  <main id="view-customer" class="hidden flex-1 max-w-xl w-full mx-auto px-4 py-6 space-y-5">
-
-    <!-- Customer Registration / Switch Card Form -->
-    <section id="customer-register-box" class="bg-[#1E1916] border border-[#3A302A] rounded-3xl p-6 shadow-xl space-y-4">
-      <div class="text-center space-y-1.5">
-        <div class="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 flex items-center justify-center shadow jo-logo-container overflow-hidden"></div>
-        <h1 class="text-xl font-black text-white pt-1">أهلاً بك في JO STORY CAFE</h1>
-        <p class="text-xs sm:text-sm text-stone-400">
-          سجّل اسمك ورقم تليفونك لفتح كارت الولاء الخاص بك ومتابعة أختامك.
+        <p class="text-xs text-stone-400 leading-relaxed">
+          سجّل بياناتك مرة واحدة لاستخراج كارتك الرقمي. اجمع <strong class="text-white">١٠ أختام</strong> واحصل على <strong class="text-[#F4B942]">مشروب مجاني + خصم ٢٠٪</strong>.
         </p>
       </div>
 
-      <form onsubmit="handleCustomerRegisterSubmit(event)" class="space-y-4 pt-1">
+      <form onsubmit="handleCustomerRegisterSubmit(event)" class="space-y-4">
         <div>
           <label for="cust-reg-name" class="block text-xs font-extrabold text-stone-200 mb-1.5">الاسم بالكامل</label>
-          <input type="text" id="cust-reg-name" required placeholder="اكتب اسمك هنا"
-            class="w-full bg-[#14110F] border border-[#3A302A] rounded-2xl px-4 py-3 text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
+          <input type="text" id="cust-reg-name" required minlength="2" placeholder="مثال: أحمد محمد"
+            class="w-full bg-[#120E0C] border border-[#382D27] rounded-2xl px-4 py-3.5 text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
         </div>
 
         <div>
-          <label for="cust-reg-phone" class="block text-xs font-extrabold text-stone-200 mb-1.5">رقم التليفون</label>
-          <input type="tel" id="cust-reg-phone" required placeholder="01xxxxxxxxx"
-            class="w-full bg-[#14110F] border border-[#3A302A] rounded-2xl px-4 py-3 text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+          <label for="cust-reg-phone" class="block text-xs font-extrabold text-stone-200 mb-1.5">رقم الموبايل (١١ رقم)</label>
+          <input type="tel" id="cust-reg-phone" required inputmode="tel" placeholder="01xxxxxxxxx"
+            class="w-full bg-[#120E0C] border border-[#382D27] rounded-2xl px-4 py-3.5 text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+          <p class="text-[11px] text-stone-500 mt-1">يُستخدم رقم الموبايل لحفظ أختامك واسترجاع كارتك في كل زيارة.</p>
         </div>
 
         <button type="submit"
-          class="w-full py-3.5 px-5 rounded-2xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-sm shadow-lg transition">
-          فتح كارت الولاء الخاص بي
+          class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-l from-[#D99B26] to-[#F4B942] hover:brightness-105 text-[#120E0C] font-black text-sm shadow-xl transition">
+          استخراج كارت الولاء الخاص بي
         </button>
       </form>
     </section>
 
-    <!-- Active Customer Loyalty Card -->
+    <!-- Step 2: Personal Digital Loyalty Card (Shown once registered) -->
     <section id="customer-card-box" class="hidden space-y-4">
+      <div class="bg-gradient-to-br from-[#261E1A] via-[#1C1613] to-[#120E0C] border-2 border-[#D99B26] rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 relative overflow-hidden">
+        <!-- Decorative Warm Glow -->
+        <div class="pointer-events-none absolute -top-20 -left-20 w-44 h-44 rounded-full bg-[#D99B26]/10 blur-2xl"></div>
 
-      <!-- Card Header Banner -->
-      <div class="bg-gradient-to-br from-[#29221E] via-[#1E1916] to-[#14110F] border-2 border-[#D99B26] rounded-3xl p-5 shadow-2xl space-y-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-white p-1 flex items-center justify-center shrink-0 jo-logo-container overflow-hidden"></div>
-            <div>
-              <span class="text-[11px] font-extrabold text-[#F4B942] tracking-wider block">JO STORY CAFE • بطاقة الولاء</span>
-              <h2 id="card-cust-name" class="text-lg sm:text-xl font-black text-white">-</h2>
+        <!-- Card Brand & Customer Header -->
+        <div class="flex items-center justify-between gap-3 relative">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-[#FDFBF7] border border-[#D99B26] p-1.5 flex items-center justify-center shrink-0 jo-logo-container overflow-hidden shadow"></div>
+            <div class="min-w-0">
+              <span class="font-brand text-[11px] font-black tracking-[0.18em] text-[#F4B942] block">JO STORY CAFE</span>
+              <h2 id="card-cust-name" class="text-lg font-black text-white truncate">-</h2>
               <p id="card-cust-phone" class="text-xs font-bold text-stone-400" dir="ltr">-</p>
             </div>
           </div>
-          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl px-3 py-2 text-center shrink-0">
-            <span class="text-[10px] text-stone-400 block">هدايا مصروفة</span>
-            <span id="card-cust-redeemed" class="text-base font-black text-[#F4B942]">0</span>
+          <div class="bg-[#120E0C]/90 border border-[#382D27] rounded-2xl px-3 py-2 text-center shrink-0">
+            <span class="text-[10px] text-stone-400 block">رقم الكارت</span>
+            <span id="card-member-code" class="font-brand text-xs font-black text-[#F4B942]">#JS-0000</span>
           </div>
         </div>
 
-        <!-- Stamp Counter & Remaining Visits -->
-        <div class="bg-[#14110F]/90 border border-[#3A302A] rounded-2xl p-4 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
+        <!-- Progress & Remaining Visits -->
+        <div class="bg-[#120E0C]/90 border border-[#382D27] rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
             <span class="text-white">
-              الأختام المؤكدة معاك: <span id="card-stamps-count" class="text-[#F4B942] text-base font-black">٠ / ١٠</span>
+              أختامك المؤكدة: <span id="card-stamps-count" class="text-[#F4B942] text-base font-black">0 / 10</span>
             </span>
-            <span id="card-remaining-text" class="text-[#F7D88B]">فاضلك ١٠ زيارات على الهدية</span>
+            <span id="card-remaining-text" class="text-[#F7D88B] text-xs">متبقي ١٠ زيارات على الهدية</span>
           </div>
 
-          <div class="w-full h-2.5 bg-[#29221E] rounded-full overflow-hidden">
+          <div class="w-full h-2.5 bg-[#261E1A] rounded-full overflow-hidden">
             <div id="card-progress-bar" class="h-full bg-gradient-to-l from-[#D99B26] to-[#F4B942] rounded-full transition-all duration-500" style="width: 0%;"></div>
           </div>
 
           <div class="flex items-center justify-between text-[11px] text-stone-400 pt-0.5">
-            <span>مكافأة الزيارة العاشرة: <strong class="text-white">مشروب هدية + خصم ٢٠٪</strong></span>
-            <span id="card-member-code" class="font-mono text-stone-500"></span>
+            <span>الختم العاشر: <strong class="text-white">🎁 مشروب مجاني + خصم ٢٠٪</strong></span>
+            <span>هدايا سابقة: <strong id="card-cust-redeemed" class="text-[#F4B942]">0</strong></span>
           </div>
         </div>
 
-        <!-- 10 Stamp Slots -->
+        <!-- 10 Coffee Cup Stamp Slots -->
         <div id="card-stamps-grid" class="grid grid-cols-5 gap-2.5"></div>
 
         <!-- 10th Visit Reward Ready Notice -->
-        <div id="card-reward-ready-banner" class="hidden bg-emerald-950/80 border border-emerald-500/60 text-emerald-200 rounded-2xl p-4 text-center space-y-1">
-          <p class="text-sm font-black text-emerald-300">🎉 كارتك مكتمل (١٠/١٠ أختام)</p>
-          <p class="text-xs font-bold">توجه للكاشير لاستلام مكافأتك: مشروب هدية + خصم ٢٠٪.</p>
+        <div id="card-reward-ready-banner" class="hidden bg-emerald-950/85 border border-emerald-500/70 text-emerald-100 rounded-2xl p-4 text-center space-y-1">
+          <p class="text-sm font-black text-emerald-300">🎉 مبروك! اكتمل كارتك (١٠ / ١٠)</p>
+          <p class="text-xs font-bold leading-relaxed">أظهر هذه الشاشة للكاشير الآن لاستلام: مشروب مجاني + خصم ٢٠٪.</p>
         </div>
 
-        <!-- Pending Stamp Request Status Box -->
-        <div id="card-pending-status-box" class="hidden bg-[#29221E] border border-[#D99B26]/60 rounded-2xl p-3.5 text-xs font-bold text-[#F7D88B] flex items-center justify-between gap-2">
-          <span id="card-pending-status-text">⏳ طلب تسجيل زيارة اليوم مرسل وفي انتظار موافقة الكاشير.</span>
+        <!-- Pending / Rejected Request Feedback Banner -->
+        <div id="card-request-feedback-box" class="hidden rounded-2xl p-3.5 text-xs font-bold leading-relaxed border"></div>
+
+        <!-- Primary Action Button: Request Today's Stamp (Customer CANNOT add stamps directly) -->
+        <div class="space-y-2.5 pt-1">
+          <button id="btn-request-stamp" onclick="requestTodayStamp()"
+            class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-[#D99B26] to-[#F4B942] hover:brightness-105 text-[#120E0C] font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2">
+            <span>✋</span>
+            <span>طلب ختم زيارة اليوم (في انتظار موافقة الكاشير)</span>
+          </button>
+
+          <button id="btn-refresh-card" onclick="refreshCustomerCardState()"
+            class="w-full py-2.5 px-4 rounded-2xl bg-[#261E1A] hover:bg-[#382D27] text-[#F7D88B] border border-[#382D27] font-extrabold text-xs transition flex items-center justify-center gap-2">
+            <span>🔄</span>
+            <span>تحديث حالة الكارت</span>
+          </button>
         </div>
-
-        <!-- Request Today's Stamp Button (Never increments stamps directly) -->
-        <button id="btn-request-stamp" onclick="requestTodayStamp()"
-          class="w-full py-3.5 px-5 rounded-2xl bg-[#D99B26] hover:bg-[#F4B942] text-[#14110F] font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
-          <span>☕</span>
-          <span>طلب تسجيل زيارة اليوم</span>
-        </button>
       </div>
 
-      <!-- Switch / Register Another Number -->
-      <div class="flex items-center justify-between px-1">
-        <button onclick="switchCustomerAccount()" class="text-xs font-bold text-stone-400 hover:text-[#F4B942] underline transition">
-          تسجيل أو الدخول برقم تليفون آخر
+      <!-- Subtle Logout / Switch Account Link -->
+      <div class="text-center pt-1">
+        <button onclick="logoutCustomerAccount()" class="text-[11px] font-bold text-stone-500 hover:text-stone-300 underline transition">
+          تسجيل الخروج / تغيير الحساب
         </button>
-        <span class="text-[11px] text-stone-500">الختم يُضاف بعد موافقة الكاشير</span>
       </div>
-
     </section>
 
   </main>
 
   <!-- =========================================================================
-       APPLICATION LOGIC (Local + BroadcastChannel + Supabase REST Hook)
+       MODE B: ADMIN / CASHIER CONTROL CENTER (Default Root URL)
+       Protected by PIN Lock Screen + Full Server, QR & Customer Control
+       ========================================================================= -->
+  <div id="mode-admin-shell" class="hidden flex-1 flex flex-col">
+
+    <!-- PIN Lock Screen Overlay -->
+    <section id="admin-pin-lock" class="flex-1 flex items-center justify-center px-4 py-10">
+      <div class="bg-[#1C1613] border-2 border-[#D99B26]/80 rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl space-y-5 text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-[#FDFBF7] border border-[#D99B26] p-1.5 flex items-center justify-center jo-logo-container overflow-hidden"></div>
+        <div>
+          <span class="font-brand text-base font-black tracking-tight text-white block">JO STORY <span class="text-[#F4B942]">CAFE</span></span>
+          <h1 class="text-lg font-black text-white mt-1">دخول لوحة تحكم الكاشير والأدمن</h1>
+          <p class="text-xs text-stone-400 mt-1">أدخل رمز المرور (PIN) لإدارة الطلبات والعملاء والسيرفر</p>
+        </div>
+
+        <form onsubmit="handleAdminPinUnlock(event)" class="space-y-4">
+          <input type="password" id="admin-pin-input" inputmode="numeric" maxlength="8" required placeholder="••••"
+            class="w-full bg-[#120E0C] border border-[#382D27] rounded-2xl px-4 py-3.5 text-center text-xl font-black tracking-[0.45em] text-[#F4B942] placeholder-stone-600 focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+          <p id="admin-pin-error" class="hidden text-xs font-bold text-red-400">رمز المرور غير صحيح، حاول مرة أخرى.</p>
+          <button type="submit"
+            class="w-full py-3.5 rounded-2xl bg-[#D99B26] hover:bg-[#F4B942] text-[#120E0C] font-black text-sm shadow-lg transition">
+            🔓 فتح لوحة التحكم
+          </button>
+        </form>
+        <p class="text-[11px] text-stone-500">الرمز الافتراضي لأول مرة: <span class="font-mono text-stone-300">1234</span> (يمكنك تغييره من الإعدادات)</p>
+      </div>
+    </section>
+
+    <!-- Unlocked Admin Dashboard -->
+    <div id="admin-dashboard-content" class="hidden flex-1 flex flex-col">
+
+      <!-- Admin Top Bar -->
+      <header class="bg-[#1C1613]/95 backdrop-blur border-b border-[#382D27] sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="jo-logo-container w-11 h-11 rounded-2xl bg-[#FDFBF7] border border-[#D99B26] p-1 flex items-center justify-center overflow-hidden shrink-0"></div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-brand text-base sm:text-lg font-black tracking-tight text-white leading-none">
+                  JO STORY <span class="text-[#F4B942] text-xs tracking-[0.2em]">ADMIN</span>
+                </span>
+                <span id="storage-mode-pill" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#261E1A] text-[#F4B942] border border-[#D99B26]/40">
+                  تخزين محلي (اللابتوب)
+                </span>
+              </div>
+              <p class="text-[11px] text-stone-400 font-semibold mt-0.5">لوحة تحكم السيرفر • الموافقة على الأختام • إدارة العملاء</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="syncWithSupabase(true)" id="btn-top-sync"
+              class="hidden px-3 py-2 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-extrabold text-[#F7D88B] border border-[#382D27] transition">
+              🔄 مزامنة السحابة
+            </button>
+            <button onclick="lockAdminScreen()"
+              class="px-3.5 py-2 rounded-xl bg-[#261E1A] hover:bg-red-950/70 text-xs font-extrabold text-stone-200 hover:text-red-200 border border-[#382D27] transition flex items-center gap-1.5">
+              <span>🔒</span>
+              <span>قفل الشاشة</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Admin Main Grid -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- KPI Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-[#1C1613] border border-[#382D27] rounded-2xl p-4">
+            <span class="text-xs text-stone-400 font-bold block">إجمالي العملاء</span>
+            <span id="kpi-total-customers" class="text-2xl font-black text-white mt-1 block">0</span>
+          </div>
+          <div id="kpi-pending-card" class="bg-[#1C1613] border border-[#382D27] rounded-2xl p-4 transition">
+            <span class="text-xs text-stone-400 font-bold block">طلبات ختم معلّقة</span>
+            <span id="kpi-pending-requests" class="text-2xl font-black text-[#F4B942] mt-1 block">0</span>
+          </div>
+          <div class="bg-[#1C1613] border border-[#382D27] rounded-2xl p-4">
+            <span class="text-xs text-stone-400 font-bold block">مستحقو هدية (١٠/١٠)</span>
+            <span id="kpi-ready-rewards" class="text-2xl font-black text-emerald-400 mt-1 block">0</span>
+          </div>
+          <div class="bg-[#1C1613] border border-[#382D27] rounded-2xl p-4">
+            <span class="text-xs text-stone-400 font-bold block">هدايا تم صرفها</span>
+            <span id="kpi-redeemed-total" class="text-2xl font-black text-[#F7D88B] mt-1 block">0</span>
+          </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- LEFT COLUMN (7 cols): Pending Queue, Full Customer Control, Activity Log -->
+          <div class="lg:col-span-7 space-y-6">
+
+            <!-- 1. LIVE PENDING STAMP REQUESTS QUEUE -->
+            <section id="pending-queue-section" class="bg-[#1C1613] border-2 border-[#D99B26] rounded-3xl p-5 shadow-xl space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                    <span>🔔</span>
+                    <span>طلبات الختم الواردة (في انتظار موافقتك)</span>
+                  </h2>
+                  <p class="text-xs text-stone-400 mt-0.5">
+                    لا يُحتسب أي ختم للعميل إلا بعد ضغطك على موافقة وإضافة ختم.
+                  </p>
+                </div>
+                <span id="pending-badge-count" class="bg-[#D99B26] text-[#120E0C] font-black text-xs px-3 py-1 rounded-full shrink-0">
+                  0 طلب
+                </span>
+              </div>
+
+              <div id="pending-requests-list" class="space-y-3"></div>
+            </section>
+
+            <!-- 2. FULL CUSTOMER MANAGEMENT -->
+            <section class="bg-[#1C1613] border border-[#382D27] rounded-3xl p-5 shadow-lg space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                    <span>👥</span>
+                    <span>التحكم الكامل في العملاء</span>
+                  </h2>
+                  <p class="text-xs text-stone-400 mt-0.5">
+                    إضافة عميل يدوياً، تعديل الأختام (+/-)، صرف مكافأة الـ ١٠، أو حذف حساب.
+                  </p>
+                </div>
+                <button onclick="toggleManualAddCustomer()"
+                  class="px-3.5 py-2 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#120E0C] font-black text-xs transition">
+                  + إضافة عميل يدوياً
+                </button>
+              </div>
+
+              <!-- Manual Add Customer Collapsible Form -->
+              <form id="manual-add-customer-form" onsubmit="handleAdminManualAddCustomer(event)"
+                class="hidden bg-[#120E0C] border border-[#D99B26]/50 rounded-2xl p-4 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input type="text" id="admin-add-name" required placeholder="اسم العميل"
+                    class="bg-[#1C1613] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
+                  <input type="tel" id="admin-add-phone" required placeholder="01xxxxxxxxx"
+                    class="bg-[#1C1613] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+                  <input type="number" id="admin-add-stamps" min="0" max="10" value="0" placeholder="أختام مبدئية"
+                    class="bg-[#1C1613] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-[#D99B26]" />
+                </div>
+                <div class="flex justify-end gap-2">
+                  <button type="button" onclick="toggleManualAddCustomer()"
+                    class="px-3 py-1.5 rounded-xl bg-[#261E1A] text-xs font-bold text-stone-300">إلغاء</button>
+                  <button type="submit"
+                    class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white">حفظ العميل</button>
+                </div>
+              </form>
+
+              <!-- Search Input -->
+              <input type="text" id="cashier-customer-search" oninput="renderCashierCustomers()"
+                placeholder="ابحث بالاسم أو رقم الموبايل أو رقم الكارت..."
+                class="w-full bg-[#120E0C] border border-[#382D27] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#D99B26]" />
+
+              <div id="cashier-customers-list" class="space-y-3 max-h-[520px] overflow-y-auto pr-0.5"></div>
+            </section>
+
+            <!-- 3. ACTIVITY LOG -->
+            <section class="bg-[#1C1613] border border-[#382D27] rounded-3xl p-5 shadow-lg space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-black text-white">📋 سجل العمليات والإشعارات</h2>
+                <button onclick="clearActivityLog()" class="text-xs font-bold text-stone-400 hover:text-[#F4B942] transition">
+                  مسح السجل
+                </button>
+              </div>
+              <div id="cashier-activity-feed" class="space-y-2 max-h-56 overflow-y-auto"></div>
+            </section>
+
+          </div>
+
+          <!-- RIGHT COLUMN (5 cols): QR Stand & Server / Security Settings -->
+          <div class="lg:col-span-5 space-y-6">
+
+            <!-- 4. QR CODE STAND GENERATOR (Strictly ?mode=customer) -->
+            <section class="bg-[#1C1613] border border-[#382D27] rounded-3xl p-5 shadow-lg space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-black text-white">📌 ستاند الـ QR للعملاء</h2>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="document.getElementById('logo-upload-input').click()"
+                    class="px-2.5 py-1.5 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-bold text-[#F7D88B] border border-[#382D27] transition">
+                    تغيير اللوجو
+                  </button>
+                  <button onclick="resetDefaultLogo()"
+                    class="px-2.5 py-1.5 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-bold text-stone-300 border border-[#382D27] transition">
+                    افتراضي
+                  </button>
+                </div>
+              </div>
+
+              <!-- Printable Stand Card -->
+              <div id="printable-stand-card" class="bg-[#FDFBF7] text-[#120E0C] rounded-3xl p-5 border-2 border-[#D99B26] text-center space-y-3">
+                <div class="flex flex-col items-center">
+                  <div class="jo-logo-container w-20 h-20 flex items-center justify-center overflow-hidden"></div>
+                  <span class="font-brand text-xl font-black tracking-tight text-[#120E0C] leading-none mt-1">JO STORY</span>
+                  <span class="font-brand text-[10px] font-extrabold tracking-[0.42em] text-stone-700 mt-0.5">CAFE</span>
+                </div>
+
+                <p class="text-xs sm:text-sm font-extrabold text-stone-800 leading-relaxed">
+                  امسح الكود لفتح كارت ولائك الخاص.<br/>
+                  الزيارة الـ ١٠: <span class="text-[#B87B12] font-black">مشروب مجاني + خصم ٢٠٪</span>
+                </p>
+
+                <div class="inline-flex flex-col items-center bg-white p-3 rounded-2xl border-2 border-[#120E0C]">
+                  <div id="stand-qr-box" class="w-44 h-44 flex items-center justify-center"></div>
+                </div>
+
+                <p id="stand-target-url-text" class="text-[10px] font-mono text-stone-500 break-all" dir="ltr"></p>
+              </div>
+
+              <!-- Customer Link Box & Base URL Override -->
+              <div class="space-y-2.5 pt-1">
+                <label class="block text-xs font-bold text-stone-300">رابط الموقع الأساسي (يولّد رابط العميل ?mode=customer تلقائياً):</label>
+                <input type="url" id="qr-base-url-input" oninput="handleBaseUrlChange(this.value)"
+                  placeholder="https://abdallahelhosany.github.io/..."
+                  class="w-full bg-[#120E0C] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+
+                <div class="flex gap-2">
+                  <input type="text" id="customer-locked-url-display" readonly
+                    class="flex-1 bg-[#120E0C] border border-[#382D27] rounded-xl px-3 py-2 text-[11px] font-mono text-[#F4B942]" dir="ltr" />
+                  <button onclick="copyCustomerScanLink()"
+                    class="px-3 py-2 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-extrabold text-white border border-[#382D27] shrink-0">
+                    نسخ رابط العميل
+                  </button>
+                </div>
+
+                <button onclick="window.print()"
+                  class="w-full py-2.5 px-4 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#120E0C] font-black text-xs transition flex items-center justify-center gap-2">
+                  <span>🖨️</span>
+                  <span>طباعة ستاند الـ QR للكاشير</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- 5. SERVER, DATABASE & ADMIN PIN SETTINGS -->
+            <section class="bg-[#1C1613] border border-[#382D27] rounded-3xl p-5 shadow-lg space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-black text-white">⚙️ إعدادات السيرفر والحماية</h2>
+                <span id="db-status-badge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500/15 text-[#F4B942] border border-[#D99B26]/40">
+                  تخزين محلي
+                </span>
+              </div>
+
+              <!-- Change Admin PIN -->
+              <div class="bg-[#120E0C] border border-[#382D27] rounded-2xl p-3.5 space-y-2.5">
+                <span class="text-xs font-black text-white block">🔐 تغيير رمز PIN للأدمن</span>
+                <div class="flex gap-2">
+                  <input type="password" id="new-admin-pin-input" inputmode="numeric" maxlength="8" placeholder="رمز PIN جديد (٤ أرقام على الأقل)"
+                    class="flex-1 bg-[#1C1613] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+                  <button onclick="updateAdminPin()"
+                    class="px-3.5 py-2 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-extrabold text-[#F4B942] border border-[#382D27] shrink-0">
+                    حفظ الرمز
+                  </button>
+                </div>
+              </div>
+
+              <!-- JSON Backup Export/Import -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="exportJsonBackup()"
+                  class="py-2.5 px-3 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-extrabold text-white border border-[#382D27] transition flex items-center justify-center gap-1.5">
+                  <span>⬇️</span>
+                  <span>تصدير نسخة JSON</span>
+                </button>
+                <button onclick="document.getElementById('json-import-input').click()"
+                  class="py-2.5 px-3 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-xs font-extrabold text-white border border-[#382D27] transition flex items-center justify-center gap-1.5">
+                  <span>⬆️</span>
+                  <span>استيراد JSON</span>
+                </button>
+              </div>
+
+              <!-- Supabase Cloud Sync Configuration -->
+              <div class="bg-[#120E0C] border border-[#382D27] rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-black text-[#F4B942]">☁️ ربط قاعدة بيانات Supabase (مزامنة الموبايل واللابتوب)</span>
+                  <button onclick="clearSupabaseConfig()" class="text-[11px] font-bold text-stone-400 hover:text-red-400">
+                    فصل
+                  </button>
+                </div>
+
+                <p class="text-[11px] text-stone-400 leading-relaxed">
+                  لربط موبايلات العملاء باللابتوب أونلاين مجاناً: أنشئ جدول <code class="text-stone-200">loyalty_state</code> بأعمدة <code class="text-stone-200">id (text, primary key)</code> و <code class="text-stone-200">payload (jsonb)</code> وأدخل البيانات هنا:
+                </p>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-stone-400 mb-1">Supabase Project URL</label>
+                  <input type="url" id="sb-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co"
+                    class="w-full bg-[#1C1613] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-stone-400 mb-1">Supabase Anon Key</label>
+                  <input type="password" id="sb-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                    class="w-full bg-[#1C1613] border border-[#382D27] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#D99B26]" dir="ltr" />
+                </div>
+
+                <div class="flex gap-2">
+                  <button onclick="saveSupabaseConfig()"
+                    class="flex-1 py-2 px-3 rounded-xl bg-[#D99B26] hover:bg-[#F4B942] text-[#120E0C] font-black text-xs transition">
+                    حفظ وتفعيل الربط
+                  </button>
+                  <button onclick="syncWithSupabase(true)"
+                    class="py-2 px-3 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-white font-extrabold text-xs border border-[#382D27] transition">
+                    مزامنة الآن
+                  </button>
+                </div>
+                <p id="sb-sync-status" class="text-[11px] text-stone-400 font-semibold"></p>
+              </div>
+            </section>
+
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       APPLICATION LOGIC (Strict Role Separation + Built-in QR + Sync)
        ========================================================================= -->
   <script>
     // -------------------------------------------------------------------------
-    // 1. EMBEDDED QR CODE SVG GENERATOR (Zero external CDN risk)
+    // 1. BUILT-IN PURE-JS QR CODE SVG GENERATOR (Zero external dependencies)
     // -------------------------------------------------------------------------
     const QRGenerator = (function() {
       const EXP = new Uint8Array(512);
@@ -490,14 +594,14 @@
         return buf.slice(data.length);
       }
 
-      // [version, size, dataCap, eccCap, alignCenters]
       const SPECS = [
         [1, 21, 19, 7, []],
         [2, 25, 34, 10, [6, 18]],
         [3, 29, 55, 15, [6, 22]],
         [4, 33, 80, 20, [6, 26]],
         [5, 37, 108, 26, [6, 30]],
-        [6, 41, 136, 18, [6, 34]]
+        [6, 41, 136, 18, [6, 34]],
+        [7, 45, 156, 20, [6, 22, 38]]
       ];
 
       function buildMatrix(text) {
@@ -531,6 +635,11 @@
           const e1 = rsEncode(b1, 18), e2 = rsEncode(b2, 18);
           for (let i = 0; i < 68; i++) codewords.push(b1[i], b2[i]);
           for (let i = 0; i < 18; i++) codewords.push(e1[i], e2[i]);
+        } else if (ver === 7) {
+          const b1 = cw.slice(0, 78), b2 = cw.slice(78, 156);
+          const e1 = rsEncode(b1, 20), e2 = rsEncode(b2, 20);
+          for (let i = 0; i < 78; i++) codewords.push(b1[i], b2[i]);
+          for (let i = 0; i < 20; i++) codewords.push(e1[i], e2[i]);
         } else {
           codewords = [...cw, ...rsEncode(cw, eccCap)];
         }
@@ -586,6 +695,17 @@
           putFixed(size - 1 - i, 8, 0);
         }
 
+        if (ver >= 7) {
+          const verBits = 0b000111110010010100; // Version 7 info
+          for (let i = 0; i < 18; i++) {
+            const bit = (verBits >> i) & 1;
+            const r = Math.floor(i / 3);
+            const c = size - 11 + (i % 3);
+            putFixed(r, c, bit);
+            putFixed(c, r, bit);
+          }
+        }
+
         const bitStream = [];
         for (const c of codewords) {
           for (let b = 7; b >= 0; b--) bitStream.push((c >> b) & 1);
@@ -633,7 +753,7 @@
         }
         return `<svg viewBox="0 0 ${dim} ${dim}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
           <rect width="${dim}" height="${dim}" fill="#FFFFFF"/>
-          <path d="${d}" fill="#14110F"/>
+          <path d="${d}" fill="#120E0C"/>
         </svg>`;
       }
 
@@ -641,7 +761,7 @@
     })();
 
     // -------------------------------------------------------------------------
-    // 2. BRAND LOGO & STORAGE KEYS
+    // 2. BRAND LOGO, STORAGE KEYS & ROLE DETECTION
     // -------------------------------------------------------------------------
     const DEFAULT_LOGO_SVG = `
       <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
@@ -656,16 +776,21 @@
     `;
 
     const KEYS = {
-      CUSTOMERS: 'jostory_v5_customers',
-      REQUESTS: 'jostory_v5_stamp_requests',
-      ACTIVITY: 'jostory_v5_activity',
-      ACTIVE_PHONE: 'jostory_v5_active_phone',
-      BASE_URL: 'jostory_v5_base_url',
-      CUSTOM_LOGO: 'jostory_v5_custom_logo',
-      SUPABASE_CFG: 'jostory_v5_supabase_cfg'
+      CUSTOMERS: 'jostory_v6_customers',
+      REQUESTS: 'jostory_v6_stamp_requests',
+      ACTIVITY: 'jostory_v6_activity',
+      ACTIVE_PHONE: 'jostory_v6_active_customer_phone',
+      BASE_URL: 'jostory_v6_base_url',
+      CUSTOM_LOGO: 'jostory_v6_custom_logo',
+      SUPABASE_CFG: 'jostory_v6_supabase_cfg',
+      ADMIN_PIN: 'jostory_v6_admin_pin',
+      ADMIN_UNLOCKED_SESSION: 'jostory_v6_admin_unlocked'
     };
 
-    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_v5_channel') : null;
+    const urlParams = new URLSearchParams(window.location.search);
+    const IS_CUSTOMER_MODE = urlParams.get('mode') === 'customer';
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_v6_channel') : null;
+    let lastKnownPendingCount = 0;
 
     function renderLogos() {
       let custom = null;
@@ -687,7 +812,7 @@
           renderLogos();
           showToast('تم تحديث لوجو JO STORY CAFE.', '🖼️');
         } catch (err) {
-          showToast('تعذر حفظ الصورة، اختر ملفاً أصغر.', '⚠️');
+          showToast('حجم الصورة كبير، اختر صورة أصغر.', '⚠️');
         }
       };
       reader.readAsDataURL(file);
@@ -700,7 +825,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 3. DATA LOADERS & SAVERS (Local + Broadcast Sync + Supabase Hook)
+    // 3. DATA PERSISTENCE & SYNC ENGINE (Local + BroadcastChannel + Supabase)
     // -------------------------------------------------------------------------
     function readJSON(key, fallback) {
       try {
@@ -717,63 +842,92 @@
       } catch (e) {}
     }
 
-    function getCustomers() {
-      return readJSON(KEYS.CUSTOMERS, []);
-    }
-
+    function getCustomers() { return readJSON(KEYS.CUSTOMERS, []); }
     function saveCustomers(list) {
       writeJSON(KEYS.CUSTOMERS, list);
       broadcastUpdate();
       pushSupabaseSnapshot();
     }
 
-    function getRequests() {
-      return readJSON(KEYS.REQUESTS, []);
-    }
-
+    function getRequests() { return readJSON(KEYS.REQUESTS, []); }
     function saveRequests(list) {
       writeJSON(KEYS.REQUESTS, list);
       broadcastUpdate();
       pushSupabaseSnapshot();
     }
 
-    function getActivity() {
-      return readJSON(KEYS.ACTIVITY, []);
-    }
-
+    function getActivity() { return readJSON(KEYS.ACTIVITY, []); }
     function logActivity(text) {
       const list = getActivity();
       const time = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       list.unshift({ id: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), text, time });
-      writeJSON(KEYS.ACTIVITY, list.slice(0, 40));
+      writeJSON(KEYS.ACTIVITY, list.slice(0, 50));
       broadcastUpdate();
-      renderActivityFeed();
+      if (!IS_CUSTOMER_MODE) renderActivityFeed();
     }
 
     function clearActivityLog() {
       writeJSON(KEYS.ACTIVITY, []);
       renderActivityFeed();
-      showToast('تم مسح سجل الإشعارات.', '🧹');
+      showToast('تم مسح سجل العمليات.', '🧹');
     }
 
     function broadcastUpdate() {
       if (channel) {
-        try { channel.postMessage({ type: 'DATA_UPDATED' }); } catch (e) {}
+        try { channel.postMessage({ type: 'SYNC_STATE' }); } catch (e) {}
       }
     }
 
     if (channel) {
-      channel.onmessage = () => refreshAllViews();
+      channel.onmessage = () => handleExternalStateChange();
     }
 
     window.addEventListener('storage', (e) => {
       if (Object.values(KEYS).includes(e.key)) {
-        refreshAllViews();
+        handleExternalStateChange();
       }
     });
 
+    function handleExternalStateChange() {
+      if (IS_CUSTOMER_MODE) {
+        renderCustomerView();
+      } else {
+        checkIncomingRequestsAlert();
+        renderAdminDashboard();
+      }
+    }
+
+    // Subtle Web Audio beep for Admin when a new stamp request arrives
+    function playNotificationChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(784, ctx.currentTime);
+        osc.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.36);
+      } catch (e) {}
+    }
+
+    function checkIncomingRequestsAlert() {
+      const pendingCount = getRequests().filter(r => r.status === 'pending').length;
+      if (pendingCount > lastKnownPendingCount) {
+        playNotificationChime();
+        showToast('وصل طلب ختم جديد من عميل! راجع قائمة الطلبات المعلقة.', '🔔');
+      }
+      lastKnownPendingCount = pendingCount;
+    }
+
     // -------------------------------------------------------------------------
-    // 4. SUPABASE REST INTEGRATION HOOK (Optional cloud sync)
+    // 4. SUPABASE REST CLOUD SYNC (Optional zero-cost cross-device sync)
     // -------------------------------------------------------------------------
     function getSupabaseConfig() {
       return readJSON(KEYS.SUPABASE_CFG, null);
@@ -783,13 +937,13 @@
       const url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
       const key = (document.getElementById('sb-key-input')?.value || '').trim();
       if (!url || !key) {
-        showToast('أدخل Supabase URL و Anon Key أولاً.', '⚠️');
+        showToast('يرجى إدخال Supabase URL و Anon Key.', '⚠️');
         return;
       }
       writeJSON(KEYS.SUPABASE_CFG, { url, key });
       updateStorageBadges();
-      showToast('تم حفظ إعدادات Supabase.', '🗄️');
-      syncWithSupabase();
+      showToast('تم حفظ إعدادات Supabase.', '☁️');
+      syncWithSupabase(true);
     }
 
     function clearSupabaseConfig() {
@@ -799,10 +953,9 @@
       if (u) u.value = '';
       if (k) k.value = '';
       updateStorageBadges();
-      showToast('تم العودة للتخزين المحلي فقط.', '💻');
+      showToast('تم التحويل للتخزين المحلي على اللابتوب.', '💻');
     }
 
-    // Stores a single JSON state row in table `loyalty_state` (id = 'jostory_main')
     async function pushSupabaseSnapshot() {
       const cfg = getSupabaseConfig();
       if (!cfg || !cfg.url || !cfg.key) return;
@@ -827,23 +980,19 @@
           }])
         });
         if (res.ok && statusEl) {
-          statusEl.textContent = `✓ تمت المزامنة مع Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
+          statusEl.textContent = `✓ تمت المزامنة السحابية (${new Date().toLocaleTimeString('ar-EG')})`;
         } else if (statusEl) {
-          statusEl.textContent = 'تنبيه: تأكد من إنشاء جدول loyalty_state في Supabase.';
+          statusEl.textContent = 'تنبيه: تأكد من إنشاء جدول loyalty_state وصلاحياته في Supabase.';
         }
       } catch (err) {
-        if (statusEl) statusEl.textContent = 'تعذر الاتصال بـ Supabase حالياً، البيانات محفوظة محلياً.';
+        if (statusEl) statusEl.textContent = 'تعذر الاتصال بالسحابة حالياً، البيانات محفوظة محلياً.';
       }
     }
 
-    async function syncWithSupabase() {
+    async function syncWithSupabase(notifyUser = false) {
       const cfg = getSupabaseConfig();
-      if (!cfg || !cfg.url || !cfg.key) {
-        showToast('أدخل بيانات Supabase أولاً.', '⚠️');
-        return;
-      }
+      if (!cfg || !cfg.url || !cfg.key) return;
       const statusEl = document.getElementById('sb-sync-status');
-      if (statusEl) statusEl.textContent = 'جاري المزامنة مع Supabase...';
       try {
         const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload`, {
           headers: {
@@ -852,7 +1001,7 @@
           }
         });
         if (!res.ok) {
-          if (statusEl) statusEl.textContent = 'تأكد من وجود جدول loyalty_state وصلاحيات القراءة/الكتابة.';
+          if (statusEl) statusEl.textContent = 'تأكد من وجود جدول loyalty_state في Supabase.';
           return;
         }
         const rows = await res.json();
@@ -861,14 +1010,14 @@
           if (Array.isArray(p.customers)) writeJSON(KEYS.CUSTOMERS, p.customers);
           if (Array.isArray(p.requests)) writeJSON(KEYS.REQUESTS, p.requests);
           if (Array.isArray(p.activity)) writeJSON(KEYS.ACTIVITY, p.activity);
-          refreshAllViews();
-          if (statusEl) statusEl.textContent = `✓ تم تحديث البيانات من Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
-          showToast('تمت مزامنة البيانات بنجاح.', '☁️');
+          handleExternalStateChange();
+          if (statusEl) statusEl.textContent = `✓ محدث من السحابة (${new Date().toLocaleTimeString('ar-EG')})`;
+          if (notifyUser) showToast('تم تحديث البيانات من Supabase.', '☁️');
         } else {
           await pushSupabaseSnapshot();
         }
       } catch (err) {
-        if (statusEl) statusEl.textContent = 'تعذر الوصول لـ Supabase؛ تأكد من الرابط والمفتاح.';
+        if (statusEl) statusEl.textContent = 'تعذر الوصول إلى Supabase.';
       }
     }
 
@@ -877,87 +1026,78 @@
       const connected = Boolean(cfg && cfg.url && cfg.key);
       const pill = document.getElementById('storage-mode-pill');
       const badge = document.getElementById('db-status-badge');
-      if (pill) {
-        pill.textContent = connected ? 'متصل بـ Supabase' : 'تخزين محلي (اللابتوب)';
+      const topSyncBtn = document.getElementById('btn-top-sync');
+      if (pill) pill.textContent = connected ? 'متصل بـ Supabase' : 'تخزين محلي (اللابتوب)';
+      if (badge) badge.textContent = connected ? 'Supabase مفعّل' : 'تخزين محلي';
+      if (topSyncBtn) topSyncBtn.classList.toggle('hidden', !connected);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. ADMIN PIN LOCK & SECURITY
+    // -------------------------------------------------------------------------
+    function getAdminPin() {
+      try {
+        return localStorage.getItem(KEYS.ADMIN_PIN) || '1234';
+      } catch (e) {
+        return '1234';
       }
-      if (badge) {
-        badge.textContent = connected ? 'Supabase مفعّل' : 'وضع اللابتوب المحلي';
+    }
+
+    function isAdminUnlocked() {
+      try {
+        return sessionStorage.getItem(KEYS.ADMIN_UNLOCKED_SESSION) === '1';
+      } catch (e) {
+        return false;
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 5. JSON EXPORT / IMPORT FOR LAPTOP BACKUP
-    // -------------------------------------------------------------------------
-    function exportJsonBackup() {
-      const backup = {
-        cafe: 'JO STORY CAFE',
-        exportedAt: new Date().toISOString(),
-        customers: getCustomers(),
-        requests: getRequests(),
-        activity: getActivity()
-      };
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `jo-story-cafe-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('تم تصدير نسخة JSON الاحتياطية.', '⬇️');
-    }
+    function handleAdminPinUnlock(event) {
+      event.preventDefault();
+      const input = document.getElementById('admin-pin-input');
+      const errEl = document.getElementById('admin-pin-error');
+      const entered = (input?.value || '').trim();
 
-    function handleJsonImport(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          if (Array.isArray(parsed.customers)) writeJSON(KEYS.CUSTOMERS, parsed.customers);
-          if (Array.isArray(parsed.requests)) writeJSON(KEYS.REQUESTS, parsed.requests);
-          if (Array.isArray(parsed.activity)) writeJSON(KEYS.ACTIVITY, parsed.activity);
-          broadcastUpdate();
-          refreshAllViews();
-          showToast('تم استيراد بيانات النسخة الاحتياطية.', '⬆️');
-        } catch (err) {
-          showToast('ملف JSON غير صالح.', '⚠️');
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    }
-
-    // -------------------------------------------------------------------------
-    // 6. VIEW SWITCHING & QR URL HANDLING
-    // -------------------------------------------------------------------------
-    function switchView(viewName) {
-      const isCustomer = viewName === 'customer';
-      document.getElementById('view-cashier').classList.toggle('hidden', isCustomer);
-      document.getElementById('view-customer').classList.toggle('hidden', !isCustomer);
-
-      const tabCashier = document.getElementById('nav-tab-cashier');
-      const tabCustomer = document.getElementById('nav-tab-customer');
-
-      if (isCustomer) {
-        tabCustomer.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-[#D99B26] text-[#14110F]';
-        tabCashier.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 text-stone-300 hover:text-white';
-        renderCustomerView();
+      if (entered === getAdminPin()) {
+        try { sessionStorage.setItem(KEYS.ADMIN_UNLOCKED_SESSION, '1'); } catch (e) {}
+        if (input) input.value = '';
+        if (errEl) errEl.classList.add('hidden');
+        document.getElementById('admin-pin-lock').classList.add('hidden');
+        document.getElementById('admin-dashboard-content').classList.remove('hidden');
+        lastKnownPendingCount = getRequests().filter(r => r.status === 'pending').length;
+        renderAdminDashboard();
       } else {
-        tabCashier.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-[#D99B26] text-[#14110F]';
-        tabCustomer.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 text-stone-300 hover:text-white';
-        renderCashierView();
+        if (errEl) errEl.classList.remove('hidden');
       }
     }
 
+    function lockAdminScreen() {
+      try { sessionStorage.removeItem(KEYS.ADMIN_UNLOCKED_SESSION); } catch (e) {}
+      document.getElementById('admin-dashboard-content').classList.add('hidden');
+      document.getElementById('admin-pin-lock').classList.remove('hidden');
+      showToast('تم قفل شاشة الكاشير.', '🔒');
+    }
+
+    function updateAdminPin() {
+      const input = document.getElementById('new-admin-pin-input');
+      const nextPin = (input?.value || '').trim();
+      if (!/^\d{4,8}$/.test(nextPin)) {
+        showToast('أدخل رمز PIN مكوّن من ٤ إلى ٨ أرقام.', '⚠️');
+        return;
+      }
+      try { localStorage.setItem(KEYS.ADMIN_PIN, nextPin); } catch (e) {}
+      if (input) input.value = '';
+      showToast('تم تحديث رمز PIN للأدمن بنجاح.', '🔐');
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. QR CODE URL GENERATION (Strictly ?mode=customer)
+    // -------------------------------------------------------------------------
     function getCustomerScanUrl() {
       let customBase = '';
       try { customBase = (localStorage.getItem(KEYS.BASE_URL) || '').trim(); } catch (e) {}
       const rawBase = customBase || (window.location.origin + window.location.pathname);
-      const cleanBase = rawBase.split('?')[0].replace(/\/+$/, '');
-      const sep = cleanBase.includes('?') ? '&' : '?';
-      return `${cleanBase}${sep}mode=customer`;
+      const cleanBase = rawBase.split('?')[0];
+      return `${cleanBase}?mode=customer`;
     }
 
     function handleBaseUrlChange(val) {
@@ -969,8 +1109,10 @@
       const scanUrl = getCustomerScanUrl();
       const qrBox = document.getElementById('stand-qr-box');
       const urlText = document.getElementById('stand-target-url-text');
+      const urlDisplay = document.getElementById('customer-locked-url-display');
       if (qrBox) qrBox.innerHTML = QRGenerator.renderSVG(scanUrl);
       if (urlText) urlText.textContent = scanUrl;
+      if (urlDisplay) urlDisplay.value = scanUrl;
     }
 
     function copyCustomerScanLink() {
@@ -981,27 +1123,40 @@
       input.select();
       document.execCommand('copy');
       document.body.removeChild(input);
-      showToast('تم نسخ رابط مسح الـ QR للعميل.', '🔗');
+      showToast('تم نسخ رابط العميل المغلق (?mode=customer).', '🔗');
     }
 
     // -------------------------------------------------------------------------
-    // 7. CUSTOMER REGISTRATION & STAMP REQUEST FLOW (No self-stamping)
+    // 7. CUSTOMER MODE LOGIC (Registration + Loyalty Card + Stamp Request Only)
     // -------------------------------------------------------------------------
-    function normalizePhoneNumber(input) {
+    function normalizeEgyptianPhone(input) {
       const arDigits = '٠١٢٣٤٥٦٧٨٩';
-      return String(input || '')
+      let cleaned = String(input || '')
         .replace(/[٠-٩]/g, ch => String(arDigits.indexOf(ch)))
         .replace(/\s+/g, '')
-        .replace(/[^0-9+]/g, '');
+        .replace(/[^0-9]/g, '');
+      if (cleaned.startsWith('20') && cleaned.length === 12) {
+        cleaned = '0' + cleaned.slice(2);
+      }
+      return cleaned;
+    }
+
+    function isValidEgyptianMobile(phone) {
+      return /^01[0125][0-9]{8}$/.test(phone);
     }
 
     function handleCustomerRegisterSubmit(event) {
       event.preventDefault();
       const nameVal = (document.getElementById('cust-reg-name')?.value || '').trim();
-      const phoneVal = normalizePhoneNumber(document.getElementById('cust-reg-phone')?.value || '');
+      const phoneVal = normalizeEgyptianPhone(document.getElementById('cust-reg-phone')?.value || '');
 
-      if (!nameVal || phoneVal.length < 6) {
-        showToast('يرجى إدخال الاسم ورقم التليفون بشكل صحيح.', '⚠️');
+      if (nameVal.length < 2) {
+        showToast('يرجى إدخال اسمك بالكامل.', '⚠️');
+        return;
+      }
+
+      if (!isValidEgyptianMobile(phoneVal)) {
+        showToast('يرجى إدخال رقم موبايل مصري صحيح مكون من ١١ رقم يبدأ بـ 01.', '⚠️');
         return;
       }
 
@@ -1013,7 +1168,7 @@
         customer = {
           phone: phoneVal,
           name: nameVal,
-          code: 'JO-' + Math.floor(1000 + Math.random() * 9000),
+          code: '#JS-' + Math.floor(1000 + Math.random() * 9000),
           stamps: 0,
           redeemedCount: 0,
           createdAt: now,
@@ -1021,21 +1176,20 @@
         };
         customers.unshift(customer);
         saveCustomers(customers);
-        logActivity(`عميل جديد سجّل عبر الكارت: ${customer.name} (${customer.phone})`);
+        logActivity(`عميل جديد استخرج كارت ولاء: ${customer.name} (${customer.phone})`);
       } else {
         customer.name = nameVal;
         customer.lastSeenAt = now;
         saveCustomers(customers);
-        logActivity(`دخول العميل على الكارت: ${customer.name} (${customer.phone})`);
+        logActivity(`دخول العميل على كارته: ${customer.name} (${customer.phone})`);
       }
 
       writeJSON(KEYS.ACTIVE_PHONE, phoneVal);
       renderCustomerView();
-      renderCashierView();
-      showToast(`أهلاً ${customer.name}، تم فتح كارتك بنجاح.`, '☕');
+      showToast(`أهلاً ${customer.name}، تم فتح كارت الولاء الخاص بك.`, '☕');
     }
 
-    function switchCustomerAccount() {
+    function logoutCustomerAccount() {
       try { localStorage.removeItem(KEYS.ACTIVE_PHONE); } catch (e) {}
       const nameInput = document.getElementById('cust-reg-name');
       const phoneInput = document.getElementById('cust-reg-phone');
@@ -1053,14 +1207,14 @@
       if (!customer) return;
 
       if (customer.stamps >= 10) {
-        showToast('كارتك مكتمل (١٠/١٠) ومستعد لصرف الهدية عند الكاشير.', '🎁');
+        showToast('كارتك مكتمل (١٠/١٠)! أظهر الشاشة للكاشير لاستلام هديتك.', '🎁');
         return;
       }
 
       const requests = getRequests();
       const alreadyPending = requests.find(r => r.phone === customer.phone && r.status === 'pending');
       if (alreadyPending) {
-        showToast('يوجد طلب ختم معلق بالفعل في انتظار موافقة الكاشير.', '⏳');
+        showToast('طلبك مرسل بالفعل، برجاء انتظار موافقة الكاشير.', '⏳');
         renderCustomerView();
         return;
       }
@@ -1075,231 +1229,18 @@
 
       requests.unshift(newReq);
       saveRequests(requests);
-      logActivity(`طلب ختم جديد من ${customer.name} (${customer.phone}) بانتظار موافقة الكاشير`);
+      logActivity(`طلب ختم زيارة من ${customer.name} (${customer.phone}) — في انتظار موافقة الكاشير`);
       renderCustomerView();
-      renderCashierView();
-      showToast('تم إرسال طلب الختم للكاشير؛ سيتم إضافته بعد الموافقة.', '⏳');
+      showToast('تم إرسال طلبك للكاشير بنجاح.', '⏳');
     }
 
-    // -------------------------------------------------------------------------
-    // 8. CASHIER APPROVAL, REJECTION & 10TH VISIT REWARD REDEMPTION
-    // -------------------------------------------------------------------------
-    function approveStampRequest(requestId) {
-      const requests = getRequests();
-      const req = requests.find(r => r.id === requestId && r.status === 'pending');
-      if (!req) return;
-
-      const customers = getCustomers();
-      const customer = customers.find(c => c.phone === req.phone);
-      if (!customer) return;
-
-      req.status = 'approved';
-      req.decidedAt = Date.now();
-
-      if (customer.stamps < 10) {
-        customer.stamps += 1;
+    async function refreshCustomerCardState() {
+      const cfg = getSupabaseConfig();
+      if (cfg && cfg.url && cfg.key) {
+        await syncWithSupabase(false);
       }
-      customer.lastSeenAt = Date.now();
-
-      saveCustomers(customers);
-      saveRequests(requests);
-
-      if (customer.stamps === 10) {
-        logActivity(`تمت الموافقة وإضافة الختم العاشر للعميل ${customer.name} (${customer.phone}) — مستحق مشروب هدية + خصم ٢٠٪`);
-      } else {
-        logActivity(`وافق الكاشير وأضاف ختم زيارة للعميل ${customer.name} (${customer.phone}) — الإجمالي ${customer.stamps}/١٠`);
-      }
-
-      refreshAllViews();
-      showToast(`تمت الموافقة وإضافة ختم لـ ${customer.name} (${customer.stamps}/10).`, '✅');
-    }
-
-    function rejectStampRequest(requestId) {
-      const requests = getRequests();
-      const req = requests.find(r => r.id === requestId && r.status === 'pending');
-      if (!req) return;
-
-      req.status = 'rejected';
-      req.decidedAt = Date.now();
-
-      saveRequests(requests);
-      logActivity(`تم رفض طلب الختم للعميل ${req.name} (${req.phone})`);
-      refreshAllViews();
-      showToast(`تم رفض طلب الختم لـ ${req.name}.`, '❌');
-    }
-
-    function redeemTenthVisitReward(phone) {
-      const customers = getCustomers();
-      const customer = customers.find(c => c.phone === phone);
-      if (!customer || customer.stamps < 10) return;
-
-      customer.stamps = 0;
-      customer.redeemedCount = (customer.redeemedCount || 0) + 1;
-      customer.lastSeenAt = Date.now();
-
-      saveCustomers(customers);
-      logActivity(`تم صرف مكافأة الزيارة العاشرة (مشروب هدية + خصم ٢٠٪) للعميل ${customer.name} (${customer.phone}) وبدء دورة جديدة`);
-      refreshAllViews();
-      showToast(`تم صرف المكافأة للعميل ${customer.name} وبدء كارت جديد.`, '🎁');
-    }
-
-    // -------------------------------------------------------------------------
-    // 9. RENDERERS FOR CASHIER & CUSTOMER VIEWS
-    // -------------------------------------------------------------------------
-    function formatArabicTime(ts) {
-      if (!ts) return '';
-      return new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function renderCashierView() {
-      const customers = getCustomers();
-      const requests = getRequests();
-      const pending = requests.filter(r => r.status === 'pending');
-      const readyCount = customers.filter(c => c.stamps >= 10).length;
-      const redeemedSum = customers.reduce((acc, c) => acc + (c.redeemedCount || 0), 0);
-
-      document.getElementById('kpi-total-customers').textContent = customers.length;
-      document.getElementById('kpi-pending-requests').textContent = pending.length;
-      document.getElementById('kpi-ready-rewards').textContent = readyCount;
-      document.getElementById('kpi-redeemed-total').textContent = redeemedSum;
-      document.getElementById('pending-badge-count').textContent = `${pending.length} طلب`;
-
-      renderPendingRequests(pending, customers);
-      renderCashierCustomers();
-      renderActivityFeed();
-      renderQRStand();
-    }
-
-    function renderPendingRequests(pendingList, customersList) {
-      const container = document.getElementById('pending-requests-list');
-      if (!container) return;
-
-      if (pendingList.length === 0) {
-        container.innerHTML = `
-          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-4 text-center text-xs text-stone-400 font-bold">
-            لا توجد طلبات ختم معلّقة حالياً.
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = '';
-      pendingList.forEach(req => {
-        const cust = customersList.find(c => c.phone === req.phone);
-        const currentStamps = cust ? cust.stamps : 0;
-        const row = document.createElement('div');
-        row.className = 'bg-[#14110F] border border-[#3A302A] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3';
-        row.innerHTML = `
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-black text-white">${req.name}</span>
-              <span class="text-xs font-bold text-stone-400" dir="ltr">${req.phone}</span>
-              <span class="text-[11px] font-extrabold bg-[#29221E] text-[#F4B942] px-2 py-0.5 rounded-lg border border-[#3A302A]">
-                أختامه الحالية: ${currentStamps}/10
-              </span>
-            </div>
-            <p class="text-[11px] text-stone-500">وقت الطلب: ${formatArabicTime(req.requestedAt)}</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="approveStampRequest('${req.id}')"
-              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition">
-              ✅ موافقة وإضافة ختم
-            </button>
-            <button onclick="rejectStampRequest('${req.id}')"
-              class="px-3 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-700/60 text-xs font-black transition">
-              ❌ رفض
-            </button>
-          </div>
-        `;
-        container.appendChild(row);
-      });
-    }
-
-    function renderCashierCustomers() {
-      const container = document.getElementById('cashier-customers-list');
-      if (!container) return;
-
-      const q = (document.getElementById('cashier-customer-search')?.value || '').trim().toLowerCase();
-      const all = getCustomers();
-      const filtered = q
-        ? all.filter(c => c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q))
-        : all;
-
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-5 text-center text-xs text-stone-400 font-bold">
-            ${all.length === 0 ? 'لم يسجل أي عميل بعد.' : 'لا توجد نتائج مطابقة للبحث.'}
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = '';
-      filtered.forEach(c => {
-        const isTenthReady = c.stamps >= 10;
-        const card = document.createElement('div');
-        card.className = `rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-3 ${
-          isTenthReady
-            ? 'bg-emerald-950/40 border-emerald-500/60'
-            : 'bg-[#14110F] border-[#3A302A]'
-        }`;
-
-        card.innerHTML = `
-          <div class="space-y-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-black text-sm text-white">${c.name}</span>
-              <span class="text-xs font-bold text-stone-400" dir="ltr">${c.phone}</span>
-              <span class="text-[10px] font-mono bg-[#29221E] text-stone-300 px-2 py-0.5 rounded border border-[#3A302A]">${c.code || ''}</span>
-            </div>
-            <div class="text-xs font-extrabold flex items-center gap-3 flex-wrap">
-              <span class="${isTenthReady ? 'text-emerald-300' : 'text-[#F4B942]'}">
-                الأختام: ${c.stamps} / 10
-              </span>
-              <span class="text-stone-400">هدايا مصروفة: ${c.redeemedCount || 0}</span>
-              ${isTenthReady ? '<span class="text-emerald-400">• مستحق: مشروب هدية + خصم ٢٠٪</span>' : ''}
-            </div>
-          </div>
-          <div>
-            ${
-              isTenthReady
-                ? `<button onclick="redeemTenthVisitReward('${c.phone}')"
-                     class="px-3.5 py-2 rounded-xl bg-[#F4B942] hover:bg-[#D99B26] text-[#14110F] text-xs font-black transition shadow">
-                     🎁 صرف المكافأة (هدية + ٢٠٪)
-                   </button>`
-                : `<span class="text-[11px] font-bold text-stone-500 bg-[#1E1916] px-3 py-1.5 rounded-xl border border-[#3A302A] inline-block">
-                     متبقي ${10 - c.stamps} أختام
-                   </span>`
-            }
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    function renderActivityFeed() {
-      const container = document.getElementById('cashier-activity-feed');
-      if (!container) return;
-      const items = getActivity();
-
-      if (items.length === 0) {
-        container.innerHTML = `
-          <div class="bg-[#14110F] border border-[#3A302A] rounded-2xl p-4 text-center text-xs text-stone-400 font-bold">
-            لا توجد إشعارات أو أنشطة مسجلة حتى الآن.
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = '';
-      items.forEach(item => {
-        const div = document.createElement('div');
-        div.className = 'bg-[#14110F] border border-[#3A302A] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
-        div.innerHTML = `
-          <span class="font-bold text-stone-200 leading-relaxed">${item.text}</span>
-          <span class="text-[11px] text-stone-500 shrink-0">${item.time}</span>
-        `;
-        container.appendChild(div);
-      });
+      renderCustomerView();
+      showToast('تم تحديث حالة الكارت.', '🔄');
     }
 
     function renderCustomerView() {
@@ -1321,14 +1262,13 @@
 
       document.getElementById('card-cust-name').textContent = customer.name;
       document.getElementById('card-cust-phone').textContent = customer.phone;
+      document.getElementById('card-member-code').textContent = customer.code || '#JS-1000';
       document.getElementById('card-cust-redeemed').textContent = customer.redeemedCount || 0;
-      document.getElementById('card-member-code').textContent = customer.code || '';
       document.getElementById('card-stamps-count').textContent = `${customer.stamps} / 10`;
 
       const remaining = Math.max(0, 10 - customer.stamps);
       document.getElementById('card-remaining-text').textContent =
-        remaining === 0 ? 'مبروك! وصلت للهدية' : `فاضلك ${remaining} ${remaining === 1 ? 'زيارة' : 'زيارات'} على الهدية`;
-
+        remaining === 0 ? 'مبروك! وصلت للهدية' : `متبقي ${remaining} ${remaining === 1 ? 'زيارة' : 'زيارات'} على الهدية`;
       document.getElementById('card-progress-bar').style.width = `${Math.min(100, (customer.stamps / 10) * 100)}%`;
 
       // Render 10 Stamp Slots
@@ -1341,8 +1281,8 @@
         if (stamped) {
           slot.className = `aspect-square rounded-2xl flex flex-col items-center justify-center border-2 animate-stamp-confirm ${
             tenth
-              ? 'bg-[#F4B942] border-white text-[#14110F]'
-              : 'bg-[#D99B26] border-[#F7D88B] text-[#14110F]'
+              ? 'bg-[#F4B942] border-white text-[#120E0C]'
+              : 'bg-[#D99B26] border-[#F7D88B] text-[#120E0C]'
           }`;
           slot.innerHTML = `
             <span class="text-base leading-none">${tenth ? '🎁' : '☕'}</span>
@@ -1350,49 +1290,417 @@
           `;
         } else {
           slot.className = `aspect-square rounded-2xl flex flex-col items-center justify-center border border-dashed ${
-            tenth ? 'border-[#F4B942] bg-[#29221E] text-[#F4B942]' : 'border-[#3A302A] bg-[#14110F] text-stone-500'
+            tenth ? 'border-[#F4B942] bg-[#261E1A] text-[#F4B942]' : 'border-[#382D27] bg-[#120E0C] text-stone-500'
           }`;
           slot.innerHTML = `
             <span class="text-xs font-black">${tenth ? '🎁 ١٠' : i}</span>
-            <span class="text-[9px] font-bold mt-0.5">${tenth ? 'هدية+٢٠٪' : 'ختم'}</span>
+            <span class="text-[9px] font-bold mt-0.5 text-center leading-tight">${tenth ? 'مجاني+٢٠٪' : 'ختم'}</span>
           `;
         }
         grid.appendChild(slot);
       }
 
-      // Reward banner & pending request status
-      const rewardBanner = document.getElementById('card-reward-ready-banner');
-      const pendingBox = document.getElementById('card-pending-status-box');
+      // 10th Visit Reward Banner
+      document.getElementById('card-reward-ready-banner').classList.toggle('hidden', customer.stamps < 10);
+
+      // Request Status & Button State
+      const requests = getRequests().filter(r => r.phone === customer.phone);
+      const latestReq = requests[0] || null;
+      const feedbackBox = document.getElementById('card-request-feedback-box');
       const reqBtn = document.getElementById('btn-request-stamp');
 
-      rewardBanner.classList.toggle('hidden', customer.stamps < 10);
+      if (latestReq && latestReq.status === 'pending') {
+        feedbackBox.classList.remove('hidden');
+        feedbackBox.className = 'rounded-2xl p-3.5 text-xs font-bold leading-relaxed border bg-[#261E1A] border-[#D99B26]/70 text-[#F7D88B]';
+        feedbackBox.textContent = `⏳ تم إرسال طلبك للكاشير (${formatArabicTime(latestReq.requestedAt)}) - برجاء إظهار الشاشة أو انتظار الموافقة.`;
 
-      const pendingReq = getRequests().find(r => r.phone === customer.phone && r.status === 'pending');
-      if (pendingReq) {
-        pendingBox.classList.remove('hidden');
-        document.getElementById('card-pending-status-text').textContent =
-          `⏳ تم إرسال طلب زيارة اليوم (${formatArabicTime(pendingReq.requestedAt)}) — بانتظار موافقة الكاشير.`;
         reqBtn.disabled = true;
-        reqBtn.classList.add('opacity-60', 'cursor-not-allowed');
+        reqBtn.className = 'w-full py-3.5 px-4 rounded-2xl bg-[#261E1A] text-[#F4B942] border border-[#D99B26]/60 font-black text-xs sm:text-sm cursor-not-allowed flex items-center justify-center gap-2';
+        reqBtn.innerHTML = `<span>⏳</span><span>تم إرسال طلبك للكاشير - برجاء إظهار الشاشة أو انتظار الموافقة</span>`;
       } else {
-        pendingBox.classList.add('hidden');
-        reqBtn.disabled = customer.stamps >= 10;
-        reqBtn.classList.toggle('opacity-60', customer.stamps >= 10);
-        reqBtn.classList.toggle('cursor-not-allowed', customer.stamps >= 10);
-      }
-    }
+        if (latestReq && latestReq.status === 'rejected' && (Date.now() - (latestReq.decidedAt || 0)) < 1000 * 60 * 30) {
+          feedbackBox.classList.remove('hidden');
+          feedbackBox.className = 'rounded-2xl p-3.5 text-xs font-bold leading-relaxed border bg-red-950/60 border-red-700/60 text-red-200';
+          feedbackBox.textContent = `❌ تم رفض طلب الختم الأخير من قِبل الكاشير (${formatArabicTime(latestReq.decidedAt)}). يمكنك إرسال طلب جديد عند تواجدك بالكافيه.`;
+        } else {
+          feedbackBox.classList.add('hidden');
+        }
 
-    function refreshAllViews() {
-      renderLogos();
-      updateStorageBadges();
-      renderCashierView();
-      if (!document.getElementById('view-customer').classList.contains('hidden')) {
-        renderCustomerView();
+        const isFull = customer.stamps >= 10;
+        reqBtn.disabled = isFull;
+        reqBtn.className = isFull
+          ? 'w-full py-3.5 px-4 rounded-2xl bg-[#261E1A] text-stone-500 border border-[#382D27] font-black text-xs sm:text-sm cursor-not-allowed flex items-center justify-center gap-2'
+          : 'w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-[#D99B26] to-[#F4B942] hover:brightness-105 text-[#120E0C] font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2';
+        reqBtn.innerHTML = `<span>✋</span><span>طلب ختم زيارة اليوم (في انتظار موافقة الكاشير)</span>`;
       }
     }
 
     // -------------------------------------------------------------------------
-    // 10. TOAST & INITIAL BOOT
+    // 8. ADMIN ACTIONS (Approve/Reject, Manual Customer Controls, Backup)
+    // -------------------------------------------------------------------------
+    function approveStampRequest(requestId) {
+      const requests = getRequests();
+      const req = requests.find(r => r.id === requestId && r.status === 'pending');
+      if (!req) return;
+
+      const customers = getCustomers();
+      const customer = customers.find(c => c.phone === req.phone);
+      if (!customer) return;
+
+      req.status = 'approved';
+      req.decidedAt = Date.now();
+      if (customer.stamps < 10) customer.stamps += 1;
+      customer.lastSeenAt = Date.now();
+
+      saveCustomers(customers);
+      saveRequests(requests);
+      lastKnownPendingCount = requests.filter(r => r.status === 'pending').length;
+
+      logActivity(`✅ وافق الكاشير وأضاف ختم لـ ${customer.name} (${customer.phone}) — أصبح ${customer.stamps}/10`);
+      renderAdminDashboard();
+      showToast(`تمت الموافقة وإضافة ختم لـ ${customer.name} (${customer.stamps}/10).`, '✅');
+    }
+
+    function rejectStampRequest(requestId) {
+      const requests = getRequests();
+      const req = requests.find(r => r.id === requestId && r.status === 'pending');
+      if (!req) return;
+
+      req.status = 'rejected';
+      req.decidedAt = Date.now();
+
+      saveRequests(requests);
+      lastKnownPendingCount = requests.filter(r => r.status === 'pending').length;
+
+      logActivity(`❌ رفض الكاشير طلب الختم لـ ${req.name} (${req.phone})`);
+      renderAdminDashboard();
+      showToast(`تم رفض طلب الختم لـ ${req.name}.`, '❌');
+    }
+
+    function toggleManualAddCustomer() {
+      const form = document.getElementById('manual-add-customer-form');
+      form.classList.toggle('hidden');
+    }
+
+    function handleAdminManualAddCustomer(event) {
+      event.preventDefault();
+      const nameVal = (document.getElementById('admin-add-name')?.value || '').trim();
+      const phoneVal = normalizeEgyptianPhone(document.getElementById('admin-add-phone')?.value || '');
+      const initialStamps = Math.max(0, Math.min(10, parseInt(document.getElementById('admin-add-stamps')?.value || '0', 10) || 0));
+
+      if (!nameVal || !isValidEgyptianMobile(phoneVal)) {
+        showToast('أدخل اسماً ورقم موبايل مصري صحيح (01xxxxxxxxx).', '⚠️');
+        return;
+      }
+
+      const customers = getCustomers();
+      if (customers.some(c => c.phone === phoneVal)) {
+        showToast('هذا الرقم مسجل بالفعل في قائمة العملاء.', '⚠️');
+        return;
+      }
+
+      customers.unshift({
+        phone: phoneVal,
+        name: nameVal,
+        code: '#JS-' + Math.floor(1000 + Math.random() * 9000),
+        stamps: initialStamps,
+        redeemedCount: 0,
+        createdAt: Date.now(),
+        lastSeenAt: Date.now()
+      });
+
+      saveCustomers(customers);
+      logActivity(`➕ أضاف الأدمن عميلاً يدوياً: ${nameVal} (${phoneVal}) بعدد ${initialStamps} أختام`);
+
+      document.getElementById('admin-add-name').value = '';
+      document.getElementById('admin-add-phone').value = '';
+      document.getElementById('admin-add-stamps').value = '0';
+      toggleManualAddCustomer();
+      renderAdminDashboard();
+      showToast(`تمت إضافة العميل ${nameVal}.`, '✅');
+    }
+
+    function adjustCustomerStamps(phone, delta) {
+      const customers = getCustomers();
+      const customer = customers.find(c => c.phone === phone);
+      if (!customer) return;
+
+      const next = Math.max(0, Math.min(10, customer.stamps + delta));
+      if (next === customer.stamps) return;
+      customer.stamps = next;
+      customer.lastSeenAt = Date.now();
+
+      saveCustomers(customers);
+      logActivity(`🛠️ عدّل الأدمن أختام ${customer.name} (${customer.phone}) يدوياً إلى ${customer.stamps}/10`);
+      renderAdminDashboard();
+    }
+
+    function redeemTenthVisitReward(phone) {
+      const customers = getCustomers();
+      const customer = customers.find(c => c.phone === phone);
+      if (!customer || customer.stamps < 10) return;
+
+      customer.stamps = 0;
+      customer.redeemedCount = (customer.redeemedCount || 0) + 1;
+      customer.lastSeenAt = Date.now();
+
+      saveCustomers(customers);
+      logActivity(`🎁 تم صرف مكافأة الزيارة العاشرة (مشروب مجاني + خصم ٢٠٪) لـ ${customer.name} (${customer.phone}) وتصفير الدورة`);
+      renderAdminDashboard();
+      showToast(`تم صرف المكافأة للعميل ${customer.name} وبدء دورة جديدة.`, '🎁');
+    }
+
+    let pendingDeletePhone = null;
+    function promptDeleteCustomer(phone, name) {
+      pendingDeletePhone = phone;
+      document.getElementById('confirm-modal-title').textContent = 'حذف حساب العميل';
+      document.getElementById('confirm-modal-desc').textContent = `هل أنت متأكد من حذف بيانات وأختام العميل "${name}" (${phone}) نهائياً؟`;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('confirm-modal-ok').onclick = () => {
+        if (!pendingDeletePhone) return;
+        const nextCustomers = getCustomers().filter(c => c.phone !== pendingDeletePhone);
+        const nextRequests = getRequests().filter(r => r.phone !== pendingDeletePhone);
+        saveCustomers(nextCustomers);
+        saveRequests(nextRequests);
+        logActivity(`🗑️ حذف الأدمن حساب العميل ${name} (${pendingDeletePhone})`);
+        closeConfirmModal();
+        renderAdminDashboard();
+        showToast('تم حذف العميل.', '🗑️');
+      };
+    }
+
+    function closeConfirmModal() {
+      pendingDeletePhone = null;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportJsonBackup() {
+      const backup = {
+        cafe: 'JO STORY CAFE',
+        exportedAt: new Date().toISOString(),
+        customers: getCustomers(),
+        requests: getRequests(),
+        activity: getActivity()
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jo-story-cafe-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير النسخة الاحتياطية JSON.', '⬇️');
+    }
+
+    function handleJsonImport(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.customers)) writeJSON(KEYS.CUSTOMERS, parsed.customers);
+          if (Array.isArray(parsed.requests)) writeJSON(KEYS.REQUESTS, parsed.requests);
+          if (Array.isArray(parsed.activity)) writeJSON(KEYS.ACTIVITY, parsed.activity);
+          broadcastUpdate();
+          pushSupabaseSnapshot();
+          renderAdminDashboard();
+          showToast('تم استيراد البيانات بنجاح.', '⬆️');
+        } catch (err) {
+          showToast('ملف JSON غير صالح.', '⚠️');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. ADMIN DASHBOARD RENDERERS
+    // -------------------------------------------------------------------------
+    function formatArabicTime(ts) {
+      if (!ts) return '';
+      return new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderAdminDashboard() {
+      const customers = getCustomers();
+      const requests = getRequests();
+      const pending = requests.filter(r => r.status === 'pending');
+      const readyCount = customers.filter(c => c.stamps >= 10).length;
+      const redeemedSum = customers.reduce((acc, c) => acc + (c.redeemedCount || 0), 0);
+
+      document.getElementById('kpi-total-customers').textContent = customers.length;
+      document.getElementById('kpi-pending-requests').textContent = pending.length;
+      document.getElementById('kpi-ready-rewards').textContent = readyCount;
+      document.getElementById('kpi-redeemed-total').textContent = redeemedSum;
+      document.getElementById('pending-badge-count').textContent = `${pending.length} طلب`;
+
+      const queueSection = document.getElementById('pending-queue-section');
+      if (queueSection) {
+        queueSection.classList.toggle('animate-pending-glow', pending.length > 0);
+      }
+
+      renderPendingRequests(pending, customers);
+      renderCashierCustomers();
+      renderActivityFeed();
+      renderQRStand();
+    }
+
+    function renderPendingRequests(pendingList, customersList) {
+      const container = document.getElementById('pending-requests-list');
+      if (!container) return;
+
+      if (pendingList.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#120E0C] border border-[#382D27] rounded-2xl p-4 text-center text-xs text-stone-400 font-bold">
+            لا توجد طلبات ختم معلّقة حالياً.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      pendingList.forEach(req => {
+        const cust = customersList.find(c => c.phone === req.phone);
+        const currentStamps = cust ? cust.stamps : 0;
+        const row = document.createElement('div');
+        row.className = 'bg-[#120E0C] border border-[#D99B26]/60 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-black text-white">${req.name}</span>
+              <span class="text-xs font-bold text-stone-400" dir="ltr">${req.phone}</span>
+              <span class="text-[11px] font-extrabold bg-[#261E1A] text-[#F4B942] px-2.5 py-0.5 rounded-lg border border-[#382D27]">
+                رصيده الحالي: ${currentStamps} / 10
+              </span>
+            </div>
+            <p class="text-[11px] text-stone-500">وقت إرسال الطلب: ${formatArabicTime(req.requestedAt)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="approveStampRequest('${req.id}')"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition shadow">
+              ✅ موافقة وإضافة ختم
+            </button>
+            <button onclick="rejectStampRequest('${req.id}')"
+              class="px-3 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-700/60 text-xs font-black transition">
+              ❌ رفض الطلب
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderCashierCustomers() {
+      const container = document.getElementById('cashier-customers-list');
+      if (!container) return;
+
+      const q = (document.getElementById('cashier-customer-search')?.value || '').trim().toLowerCase();
+      const all = getCustomers();
+      const filtered = q
+        ? all.filter(c =>
+            c.name.toLowerCase().includes(q) ||
+            c.phone.toLowerCase().includes(q) ||
+            (c.code || '').toLowerCase().includes(q)
+          )
+        : all;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#120E0C] border border-[#382D27] rounded-2xl p-5 text-center text-xs text-stone-400 font-bold">
+            ${all.length === 0 ? 'لم يسجل أي عميل بعد.' : 'لا توجد نتائج مطابقة للبحث.'}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(c => {
+        const isTenthReady = c.stamps >= 10;
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border flex flex-wrap items-center justify-between gap-3 ${
+          isTenthReady
+            ? 'bg-emerald-950/40 border-emerald-500/60'
+            : 'bg-[#120E0C] border-[#382D27]'
+        }`;
+
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-black text-sm text-white">${c.name}</span>
+              <span class="text-xs font-bold text-stone-400" dir="ltr">${c.phone}</span>
+              <span class="text-[10px] font-mono bg-[#261E1A] text-[#F4B942] px-2 py-0.5 rounded border border-[#382D27]">${c.code || ''}</span>
+            </div>
+            <div class="text-xs font-extrabold flex items-center gap-3 flex-wrap">
+              <span class="${isTenthReady ? 'text-emerald-300' : 'text-[#F4B942]'}">
+                الأختام: ${c.stamps} / 10
+              </span>
+              <span class="text-stone-400">هدايا مصروفة: ${c.redeemedCount || 0}</span>
+              ${isTenthReady ? '<span class="text-emerald-400">• مستحق مشروب مجاني + خصم ٢٠٪</span>' : ''}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="adjustCustomerStamps('${c.phone}', -1)" title="إنقاص ختم"
+              class="w-8 h-8 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-stone-200 font-black text-xs border border-[#382D27] transition">
+              -1
+            </button>
+            <button onclick="adjustCustomerStamps('${c.phone}', 1)" title="إضافة ختم مباشر"
+              class="w-8 h-8 rounded-xl bg-[#261E1A] hover:bg-[#382D27] text-[#F4B942] font-black text-xs border border-[#382D27] transition">
+              +1
+            </button>
+            ${
+              isTenthReady
+                ? `<button onclick="redeemTenthVisitReward('${c.phone}')"
+                     class="px-3 py-1.5 rounded-xl bg-[#F4B942] hover:bg-[#D99B26] text-[#120E0C] text-xs font-black transition shadow">
+                     🎁 صرف المكافأة وتصفير الدورة
+                   </button>`
+                : ''
+            }
+            <button onclick="promptDeleteCustomer('${c.phone}', '${c.name.replace(/'/g, '')}')" title="حذف العميل"
+              class="w-8 h-8 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 font-black text-xs border border-red-800/50 transition">
+              🗑️
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderActivityFeed() {
+      const container = document.getElementById('cashier-activity-feed');
+      if (!container) return;
+      const items = getActivity();
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#120E0C] border border-[#382D27] rounded-2xl p-4 text-center text-xs text-stone-400 font-bold">
+            لا توجد عمليات مسجلة حتى الآن.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'bg-[#120E0C] border border-[#382D27] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
+        div.innerHTML = `
+          <span class="font-bold text-stone-200 leading-relaxed">${item.text}</span>
+          <span class="text-[11px] text-stone-500 shrink-0">${item.time}</span>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. TOAST & BOOTSTRAP
     // -------------------------------------------------------------------------
     let toastTimeout = null;
     function showToast(message, icon = '☕') {
@@ -1412,29 +1720,42 @@
       renderLogos();
       updateStorageBadges();
 
-      try {
-        const savedBase = localStorage.getItem(KEYS.BASE_URL) || '';
-        const baseInput = document.getElementById('qr-base-url-input');
-        if (baseInput && savedBase) baseInput.value = savedBase;
-      } catch (e) {}
-
       const sbCfg = getSupabaseConfig();
-      if (sbCfg) {
-        const u = document.getElementById('sb-url-input');
-        const k = document.getElementById('sb-key-input');
-        if (u && sbCfg.url) u.value = sbCfg.url;
-        if (k && sbCfg.key) k.value = sbCfg.key;
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('mode') === 'customer') {
-        switchView('customer');
-      } else {
-        switchView('cashier');
-      }
-
       if (sbCfg && sbCfg.url && sbCfg.key) {
-        syncWithSupabase();
+        syncWithSupabase(false);
+        // Periodic lightweight cloud polling every 8 seconds when Supabase is active
+        setInterval(() => syncWithSupabase(false), 8000);
+      }
+
+      if (IS_CUSTOMER_MODE) {
+        // Strictly Customer Mode: hide Admin shell completely
+        document.getElementById('mode-admin-shell').remove();
+        document.getElementById('mode-customer-shell').classList.remove('hidden');
+        renderCustomerView();
+      } else {
+        // Admin / Cashier Mode: remove Customer shell completely
+        document.getElementById('mode-customer-shell').remove();
+        document.getElementById('mode-admin-shell').classList.remove('hidden');
+
+        try {
+          const savedBase = localStorage.getItem(KEYS.BASE_URL) || '';
+          const baseInput = document.getElementById('qr-base-url-input');
+          if (baseInput && savedBase) baseInput.value = savedBase;
+        } catch (e) {}
+
+        if (sbCfg) {
+          const u = document.getElementById('sb-url-input');
+          const k = document.getElementById('sb-key-input');
+          if (u && sbCfg.url) u.value = sbCfg.url;
+          if (k && sbCfg.key) k.value = sbCfg.key;
+        }
+
+        if (isAdminUnlocked()) {
+          document.getElementById('admin-pin-lock').classList.add('hidden');
+          document.getElementById('admin-dashboard-content').classList.remove('hidden');
+          lastKnownPendingCount = getRequests().filter(r => r.status === 'pending').length;
+          renderAdminDashboard();
+        }
       }
     });
   </script>
