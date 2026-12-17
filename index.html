@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JO STORY CAFE | نظام كارت الولاء الذكي</title>
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cairo, Tajawal, Montserrat -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Montserrat:wght@700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -62,7 +64,6 @@
     }
     .pulse-gold { animation: pulseGold 2.2s infinite; }
 
-    /* Hide scrollbar for horizontal category pills */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -103,6 +104,7 @@
 
   <!-- =========================================================================
        1. ADMIN PIN LOCK SCREEN (Default entry on root URL)
+       Includes Two-Device Role Selector
        ========================================================================= -->
   <section id="admin-pin-screen" class="hidden flex-1 flex items-center justify-center px-4 py-10">
     <div class="w-full max-w-md bg-[#241910] border-2 border-[#d4af37]/70 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 text-center">
@@ -110,12 +112,31 @@
       <div class="space-y-1">
         <span class="font-brand text-xs font-extrabold tracking-[0.28em] text-[#d4af37] block">JO STORY CAFE</span>
         <h1 class="text-xl font-black text-white">دخول لوحة تحكم الأدمن والكاشير</h1>
-        <p class="text-xs text-stone-300">هذه الشاشة مخصصة لإدارة الكافيه والموافقة على أختام العملاء والتقييمات.</p>
+        <p class="text-xs text-stone-300">اختر هوية هذا الجهاز وأدخل رمز الدخول لإدارة الكافيه ومتابعة العمليات.</p>
+      </div>
+
+      <!-- Two-Device Role Selector on Login Screen -->
+      <div class="text-right space-y-2">
+        <label class="block text-xs font-extrabold text-[#d4af37]">تحديد هوية الجهاز الحالي:</label>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="login-role-cashier" onclick="selectLoginRole('cashier')"
+            class="p-3 rounded-2xl border text-center transition bg-[#2f2115] border-[#d4af37] text-white">
+            <span class="text-lg block">🖥️</span>
+            <span class="text-xs font-black block mt-1">جهاز الكاشير</span>
+            <span class="text-[10px] text-stone-300 block">(صلاحيات محدودة)</span>
+          </button>
+          <button type="button" id="login-role-owner" onclick="selectLoginRole('owner')"
+            class="p-3 rounded-2xl border text-center transition bg-[#1a120b] border-[#44301f] text-stone-300 hover:border-[#d4af37]/60">
+            <span class="text-lg block">📱</span>
+            <span class="text-xs font-black block mt-1">جهازي الشخصي</span>
+            <span class="text-[10px] text-stone-400 block">(المالك - تحكم كامل)</span>
+          </button>
+        </div>
       </div>
 
       <form onsubmit="handleAdminPinSubmit(event)" class="space-y-4">
         <div>
-          <label for="admin-pin-input" class="block text-xs font-extrabold text-stone-200 mb-1.5">رمز الدخول (PIN)</label>
+          <label id="login-pin-label" for="admin-pin-input" class="block text-xs font-extrabold text-stone-200 mb-1.5">رمز دخول الكاشير (PIN)</label>
           <input type="password" id="admin-pin-input" inputmode="numeric" maxlength="10" required placeholder="••••"
             class="w-full bg-[#1a120b] border border-[#44301f] rounded-2xl px-4 py-3 text-center text-xl tracking-[0.4em] font-black text-white focus:outline-none focus:border-[#d4af37]" dir="ltr" />
         </div>
@@ -125,14 +146,15 @@
         </button>
       </form>
 
-      <div id="default-pin-hint" class="bg-[#1a120b] border border-[#44301f] rounded-2xl px-4 py-2.5 text-xs text-stone-300">
-        رمز الدخول الافتراضي: <span class="font-mono font-black text-[#d4af37]">1234</span> (قابل للتغيير من الإعدادات).
+      <div id="default-pin-hint" class="bg-[#1a120b] border border-[#44301f] rounded-2xl px-4 py-2.5 text-xs text-stone-300 leading-relaxed">
+        رمز الكاشير الافتراضي: <span class="font-mono font-black text-[#d4af37]">1234</span> • رمز المالك الافتراضي: <span class="font-mono font-black text-emerald-400">9999</span><br/>
+        (يمكن للمالك تغيير الرمزين من الإعدادات).
       </div>
     </div>
   </section>
 
   <!-- =========================================================================
-       2. ADMIN / CASHIER DASHBOARD (No Guest Menu / No Social Footer)
+       2. ADMIN / CASHIER DASHBOARD (RBAC: Owner = 5 tabs, Cashier = 3 tabs)
        ========================================================================= -->
   <div id="admin-dashboard-shell" class="hidden flex-1 flex flex-col">
     <!-- Admin Header -->
@@ -145,11 +167,16 @@
               <span class="font-brand text-base sm:text-lg font-black tracking-tight text-white leading-none">
                 JO STORY <span class="text-[#d4af37] text-xs tracking-[0.22em] mr-1">CAFE</span>
               </span>
+              <!-- Active Device Role Badge -->
+              <span id="header-device-badge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#d4af37] text-[#1a120b]">
+                🖥️ الكاشير
+              </span>
+              <!-- Storage / Supabase Sync Pill -->
               <span id="storage-mode-pill" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#2f2115] text-[#d4af37] border border-[#d4af37]/40">
                 تخزين محلي
               </span>
             </div>
-            <p class="text-[11px] text-stone-300 font-semibold mt-0.5">لوحة تحكم الأدمن • الأختام • التقييمات • العملاء</p>
+            <p class="text-[11px] text-stone-300 font-semibold mt-0.5">لوحة تحكم الأدمن • مزامنة الجهازين • الأختام • التقييمات</p>
           </div>
         </div>
 
@@ -169,9 +196,9 @@
         </div>
       </div>
 
-      <!-- 5 Admin Navigation Tabs -->
+      <!-- 5 Admin Navigation Tabs (Cashier sees only Requests, Customers, QR) -->
       <div class="max-w-7xl mx-auto px-4 pb-3">
-        <nav class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-[#1a120b] p-1.5 rounded-2xl border border-[#44301f]">
+        <nav id="admin-nav-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-[#1a120b] p-1.5 rounded-2xl border border-[#44301f]">
           <button id="admin-tab-btn-requests" onclick="switchAdminTab('requests')"
             class="py-2.5 px-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 bg-[#d4af37] text-[#1a120b]">
             <span>⏳</span>
@@ -179,7 +206,7 @@
             <span id="tab-pending-pill" class="px-1.5 py-0.5 rounded-full text-[10px] bg-[#1a120b] text-[#d4af37]">0</span>
           </button>
           <button id="admin-tab-btn-feedback" onclick="switchAdminTab('feedback')"
-            class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-stone-300 hover:text-white">
+            class="owner-only py-2.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-stone-300 hover:text-white">
             <span>⭐</span>
             <span>آراء العملاء</span>
             <span id="tab-feedback-pill" class="px-1.5 py-0.5 rounded-full text-[10px] bg-[#2f2115] text-[#f0cf65]">0</span>
@@ -195,7 +222,7 @@
             <span>كود الـ QR</span>
           </button>
           <button id="admin-tab-btn-database" onclick="switchAdminTab('database')"
-            class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-stone-300 hover:text-white">
+            class="owner-only py-2.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-stone-300 hover:text-white">
             <span>⚙️</span>
             <span>الإعدادات</span>
           </button>
@@ -224,7 +251,7 @@
         </div>
       </section>
 
-      <!-- TAB 1: PENDING REQUESTS -->
+      <!-- TAB 1: PENDING REQUESTS & LIVE ACTIVITY LOG -->
       <section id="admin-panel-requests" class="space-y-6">
         <div class="bg-[#241910] border-2 border-[#d4af37]/70 rounded-3xl p-5 shadow-xl space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -244,10 +271,10 @@
 
         <div class="bg-[#241910] border border-[#44301f] rounded-3xl p-5 shadow-lg space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm sm:text-base font-black text-white">📋 سجل العمليات المباشر</h3>
-            <button onclick="clearActivityLog()" class="text-xs font-bold text-stone-400 hover:text-[#d4af37]">مسح السجل</button>
+            <h3 class="text-sm sm:text-base font-black text-white">📋 سجل العمليات المباشر (مع وسم الجهاز)</h3>
+            <button id="btn-clear-activity" onclick="clearActivityLog()" class="owner-only text-xs font-bold text-stone-400 hover:text-[#d4af37]">مسح السجل</button>
           </div>
-          <div id="cashier-activity-feed" class="space-y-2 max-h-60 overflow-y-auto"></div>
+          <div id="cashier-activity-feed" class="space-y-2 max-h-72 overflow-y-auto"></div>
         </div>
       </section>
 
@@ -371,9 +398,29 @@
         </div>
       </section>
 
-      <!-- TAB 5: DATA, PIN & SUPABASE SETTINGS -->
+      <!-- TAB 5: SETTINGS (Device Role Switcher + Backup + PIN + Supabase) -->
       <section id="admin-panel-database" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-5 space-y-6">
+          <!-- Owner View Preview Switcher (Only visible when authenticated as Owner) -->
+          <div class="owner-only bg-[#241910] border-2 border-[#d4af37]/60 rounded-3xl p-5 shadow-lg space-y-3">
+            <h2 class="text-base font-black text-white">📱 وضع العرض (خاص بالمالك فقط)</h2>
+            <p class="text-xs text-stone-300 leading-relaxed">
+              أنت مسجّل الآن كـ <strong class="text-emerald-400">المالك (تحكم كامل)</strong>. يمكنك معاينة واجهة الكاشير المحدودة في أي وقت، وللعودة للمالك سيُطلب رمز المالك السري لحماية الحساب.
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="enterOwnerCashierPreview()"
+                class="p-3 rounded-2xl border text-center transition bg-[#1a120b] border-[#44301f] text-stone-200 hover:border-[#d4af37]/60">
+                <span class="text-lg block">🖥️</span>
+                <span class="text-xs font-black block mt-1">معاينة وضع الكاشير</span>
+              </button>
+              <button type="button" disabled
+                class="p-3 rounded-2xl border text-center transition bg-[#2f2115] border-emerald-400 text-white cursor-default">
+                <span class="text-lg block">📱</span>
+                <span class="text-xs font-black block mt-1">وضع المالك (نشط)</span>
+              </button>
+            </div>
+          </div>
+
           <div class="bg-[#241910] border border-[#44301f] rounded-3xl p-5 shadow-lg space-y-4">
             <h2 class="text-base font-black text-white">💾 النسخ الاحتياطي (JSON)</h2>
             <p class="text-xs text-stone-300 leading-relaxed">
@@ -392,14 +439,25 @@
           </div>
 
           <div class="bg-[#241910] border border-[#44301f] rounded-3xl p-5 shadow-lg space-y-3">
-            <h2 class="text-base font-black text-white">🔑 تغيير رمز دخول الأدمن (PIN)</h2>
-            <form onsubmit="handleChangeAdminPin(event)" class="space-y-3">
-              <input type="password" id="new-admin-pin-input" inputmode="numeric" minlength="4" maxlength="10" required
-                placeholder="الرمز الجديد (4 أرقام على الأقل)"
+            <h2 class="text-base font-black text-white">🔑 تغيير رموز الدخول (المالك والكاشير)</h2>
+            <form onsubmit="handleChangeOwnerPin(event)" class="space-y-2.5 pb-3 border-b border-[#44301f]">
+              <label class="block text-xs font-extrabold text-emerald-400">رمز المالك / الجهاز الشخصي (Owner PIN):</label>
+              <input type="password" id="new-owner-pin-input" inputmode="numeric" minlength="4" maxlength="10" required
+                placeholder="رمز المالك الجديد (4 أرقام على الأقل)"
+                class="w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-400" dir="ltr" />
+              <button type="submit"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#1a120b] font-black text-xs transition">
+                حفظ رمز المالك الجديد
+              </button>
+            </form>
+            <form onsubmit="handleChangeCashierPin(event)" class="space-y-2.5 pt-1">
+              <label class="block text-xs font-extrabold text-[#d4af37]">رمز الكاشير (Cashier PIN):</label>
+              <input type="password" id="new-cashier-pin-input" inputmode="numeric" minlength="4" maxlength="10" required
+                placeholder="رمز الكاشير الجديد (4 أرقام على الأقل)"
                 class="w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#d4af37]" dir="ltr" />
               <button type="submit"
                 class="w-full py-2.5 px-4 rounded-xl bg-[#d4af37] hover:bg-[#f0cf65] text-[#1a120b] font-black text-xs transition">
-                حفظ رمز الدخول الجديد
+                حفظ رمز الكاشير الجديد
               </button>
             </form>
           </div>
@@ -407,13 +465,13 @@
 
         <div class="lg:col-span-7 bg-[#241910] border border-[#44301f] rounded-3xl p-5 shadow-lg space-y-4">
           <div class="flex items-center justify-between flex-wrap gap-2">
-            <h2 class="text-base font-black text-white">☁️ الربط السحابي (Supabase)</h2>
+            <h2 class="text-base font-black text-white">☁️ الربط السحابي (Supabase) — مزامنة الجهازين</h2>
             <span id="db-status-badge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#2f2115] text-[#d4af37] border border-[#d4af37]/40">
               تخزين محلي فقط
             </span>
           </div>
           <p class="text-xs text-stone-300 leading-relaxed">
-            للمزامنة الفورية بين موبايل العميل وجهاز الكاشير أونلاين، أدخل بيانات مشروعك المجاني على <strong class="text-white">Supabase</strong>:
+            للمزامنة الفورية (كل <strong class="text-[#d4af37]">4 ثوانٍ</strong>) بين <strong class="text-white">جهاز الكاشير</strong> و<strong class="text-white">جهازك الشخصي</strong> وموبايلات العملاء، أدخل بيانات مشروعك المجاني على <strong class="text-white">Supabase</strong>:
           </p>
           <div class="space-y-3">
             <div>
@@ -463,8 +521,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
 
   <!-- =========================================================================
        3. GUEST / CUSTOMER LOCKED EXPERIENCE (?mode=customer)
-          Includes: Header, My Card / Menu Tabs, Post-Approval Feedback,
-          and Fixed Bottom Social Footer
        ========================================================================= -->
   <div id="customer-locked-shell" class="hidden flex-1 flex flex-col">
 
@@ -502,14 +558,11 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       </div>
     </header>
 
-    <!-- Guest Main Content Area (Extra bottom padding for fixed social footer) -->
+    <!-- Guest Main Content Area -->
     <main class="flex-1 max-w-lg w-full mx-auto px-4 py-5 pb-28 space-y-5">
 
-      <!-- =====================================================================
-           GUEST TAB 1: MY CARD (Registration + Loyalty Card + Feedback Box)
-           ===================================================================== -->
+      <!-- GUEST TAB 1: MY CARD -->
       <div id="guest-panel-card" class="space-y-4">
-        <!-- Step 1: Registration Form -->
         <section id="customer-register-box" class="bg-[#241910] border-2 border-[#d4af37]/60 rounded-3xl p-6 shadow-2xl space-y-5">
           <div class="text-center space-y-2">
             <div class="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-lg jo-logo-container overflow-hidden"></div>
@@ -538,10 +591,8 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
           </form>
         </section>
 
-        <!-- Step 2: Personal Loyalty Card -->
         <section id="customer-card-box" class="hidden space-y-4">
           <div class="bg-gradient-to-br from-[#2f2115] via-[#241910] to-[#1a120b] border-2 border-[#d4af37] rounded-3xl p-5 shadow-2xl space-y-4">
-            <!-- Header -->
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-white p-1 flex items-center justify-center shrink-0 jo-logo-container overflow-hidden"></div>
@@ -557,7 +608,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
               </div>
             </div>
 
-            <!-- Progress Summary -->
             <div class="bg-[#1a120b]/90 border border-[#44301f] rounded-2xl p-3.5 space-y-2">
               <div class="flex items-center justify-between text-xs font-extrabold">
                 <span class="text-white">أختامك الحالية: <span id="card-stamps-count" class="text-[#d4af37] text-base font-black">0 / 10</span></span>
@@ -571,40 +621,29 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
               </p>
             </div>
 
-            <!-- 10 Coffee Stamp Slots -->
             <div id="card-stamps-grid" class="grid grid-cols-5 gap-2.5"></div>
 
-            <!-- Celebration Screen on 10/10 -->
             <div id="card-celebration-box" class="hidden bg-gradient-to-b from-amber-500/20 to-emerald-950/70 border-2 border-[#d4af37] rounded-2xl p-4 text-center space-y-3 pulse-gold">
-              <p class="text-base font-black text-[#f0cf65] leading-snug">
-                🎉 مبروك! مشروب هدية + خصم 20%
-              </p>
-              <p class="text-xs text-stone-200 font-semibold">
-                أظهر هذه الشاشة للكاشير لصرف مكافأتك وبدء كارت جديد.
-              </p>
+              <p class="text-base font-black text-[#f0cf65] leading-snug">🎉 مبروك! مشروب هدية + خصم 20%</p>
+              <p class="text-xs text-stone-200 font-semibold">أظهر هذه الشاشة للكاشير لصرف مكافأتك وبدء كارت جديد.</p>
               <button id="btn-request-redeem" onclick="requestRewardRedemption()"
                 class="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#1a120b] font-black text-xs sm:text-sm shadow-lg transition">
                 🎁 طلب صرف المكافأة من الكاشير
               </button>
             </div>
 
-            <!-- Pending Request Box -->
             <div id="card-pending-box" class="hidden bg-[#2f2115] border border-[#d4af37] rounded-2xl p-3.5 space-y-2.5">
-              <p id="card-pending-text" class="text-xs font-extrabold text-[#f0cf65] leading-relaxed">
-                ⏳ تم إرسال طلبك للكاشير... في انتظار الموافقة
-              </p>
+              <p class="text-xs font-extrabold text-[#f0cf65] leading-relaxed">⏳ تم إرسال طلبك للكاشير... في انتظار الموافقة</p>
               <button onclick="checkCustomerRequestStatus()"
                 class="w-full py-2 px-3 rounded-xl bg-[#1a120b] hover:bg-[#44301f] text-xs font-extrabold text-white border border-[#44301f] transition">
                 🔄 تحديث حالة الطلب
               </button>
             </div>
 
-            <!-- Rejected Notice -->
             <div id="card-rejected-box" class="hidden bg-red-950/70 border border-red-700/60 rounded-2xl p-3 text-xs font-bold text-red-200">
               ❌ لم يتم اعتماد الطلب السابق من الكاشير. يمكنك طلب الختم عند تواجدك بالكافيه.
             </div>
 
-            <!-- Main Request Stamp Button -->
             <button id="btn-request-stamp" onclick="requestTodayStamp()"
               class="w-full py-3.5 px-5 rounded-2xl bg-[#d4af37] hover:bg-[#f0cf65] text-[#1a120b] font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
               <span>✋</span>
@@ -612,7 +651,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
             </button>
           </div>
 
-          <!-- Post-Approval Feedback Box (Shows automatically after Admin approves a stamp) -->
           <div id="post-approval-feedback-box" class="hidden bg-[#241910] border-2 border-[#d4af37] rounded-3xl p-5 shadow-2xl space-y-4">
             <div class="text-center space-y-1">
               <span class="text-xs font-black px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 inline-block">
@@ -623,7 +661,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
             </div>
 
             <form onsubmit="handleFeedbackSubmit(event)" class="space-y-3.5">
-              <!-- 1-5 Star Rating -->
               <div class="flex items-center justify-center gap-2" id="star-rating-container">
                 <button type="button" onclick="setFeedbackRating(1)" class="star-btn text-3xl transition hover:scale-110" data-star="1">☆</button>
                 <button type="button" onclick="setFeedbackRating(2)" class="star-btn text-3xl transition hover:scale-110" data-star="2">☆</button>
@@ -655,26 +692,18 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         </section>
       </div>
 
-      <!-- =====================================================================
-           GUEST TAB 2: INTERACTIVE MENU (All JO STORY CAFE Items & New Prices)
-           ===================================================================== -->
+      <!-- GUEST TAB 2: INTERACTIVE MENU -->
       <div id="guest-panel-menu" class="hidden space-y-4">
         <div class="bg-[#241910] border border-[#44301f] rounded-3xl p-4 space-y-3 shadow-lg">
           <div class="flex items-center justify-between">
             <h2 class="text-base font-black text-white">📖 منيو JO STORY CAFE</h2>
             <span id="menu-count-badge" class="text-[11px] font-extrabold text-[#d4af37] bg-[#1a120b] px-2.5 py-1 rounded-full border border-[#44301f]"></span>
           </div>
-
-          <!-- Search Bar -->
           <input type="text" id="menu-search-input" oninput="renderGuestMenu()"
             placeholder="🔍 ابحث عن مشروب أو حلوى..."
             class="w-full bg-[#1a120b] border border-[#44301f] rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold text-white placeholder-stone-500 focus:outline-none focus:border-[#d4af37]" />
-
-          <!-- Category Filter Pills -->
           <div id="menu-category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
         </div>
-
-        <!-- Menu Items List -->
         <div id="menu-items-container" class="space-y-4"></div>
       </div>
 
@@ -710,261 +739,154 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
        ========================================================================= -->
   <script>
     // -------------------------------------------------------------------------
-    // 1. COMPLETE JO STORY CAFE MENU (Exact Categories, Items & New Prices)
+    // 1. COMPLETE JO STORY CAFE MENU
     // -------------------------------------------------------------------------
     const MENU_CATEGORIES = [
       {
-        id: 'hot-coffee',
-        name: 'قهوة ساخنة',
-        icon: '☕',
+        id: 'hot-coffee', name: 'قهوة ساخنة', icon: '☕',
         items: [
-          { name: 'قهوة تركي', price: '40S-55D' },
-          { name: 'كورتادو', price: '80' },
-          { name: 'قهوة فرنساوي', price: '60' },
-          { name: 'قهوة بندق', price: '60' },
-          { name: 'نيسكافيه بلاك', price: '60' },
-          { name: 'نيسكافيه حليب', price: '75' },
-          { name: 'كافيه لاتيه', price: '80' },
-          { name: 'سبانش لاتيه', price: '99' },
-          { name: 'موكا', price: '99' },
-          { name: 'ميكاتو', price: '65s-85D' },
-          { name: 'كابتشينو', price: '90' },
-          { name: 'فلات وايت', price: '90' },
-          { name: 'امريكان كوفي', price: '88' },
-          { name: 'اسبريسو سنجل', price: '50' },
-          { name: 'اسبريسو دبل', price: '70' },
-          { name: 'براد قهوة عربي', price: '145' }
+          { name: 'قهوة تركي', price: '40S-55D' }, { name: 'كورتادو', price: '80' },
+          { name: 'قهوة فرنساوي', price: '60' }, { name: 'قهوة بندق', price: '60' },
+          { name: 'نيسكافيه بلاك', price: '60' }, { name: 'نيسكافيه حليب', price: '75' },
+          { name: 'كافيه لاتيه', price: '80' }, { name: 'سبانش لاتيه', price: '99' },
+          { name: 'موكا', price: '99' }, { name: 'ميكاتو', price: '65s-85D' },
+          { name: 'كابتشينو', price: '90' }, { name: 'فلات وايت', price: '90' },
+          { name: 'امريكان كوفي', price: '88' }, { name: 'اسبريسو سنجل', price: '50' },
+          { name: 'اسبريسو دبل', price: '70' }, { name: 'براد قهوة عربي', price: '145' }
         ]
       },
       {
-        id: 'iced-coffee',
-        name: 'قهوة باردة وفرابيه',
-        icon: '🧊',
+        id: 'iced-coffee', name: 'قهوة باردة وفرابيه', icon: '🧊',
         items: [
-          { name: 'ايس لاتيه', price: '100' },
-          { name: 'ايس امريكا كوفي', price: '88' },
-          { name: 'ايس موكا', price: '105' },
-          { name: 'ايس كابتشينو', price: '95' },
-          { name: 'ايس سبانش لاتيه', price: '125' },
-          { name: 'فرابتشينو', price: '95' },
-          { name: 'فرابتشينو فلفر', price: '105' },
-          { name: 'فرابيه فانيليا', price: '130' },
-          { name: 'فرابيه شيكولاته', price: '130' },
-          { name: 'فرابيه بندق', price: '130' }
+          { name: 'ايس لاتيه', price: '100' }, { name: 'ايس امريكا كوفي', price: '88' },
+          { name: 'ايس موكا', price: '105' }, { name: 'ايس كابتشينو', price: '95' },
+          { name: 'ايس سبانش لاتيه', price: '125' }, { name: 'فرابتشينو', price: '95' },
+          { name: 'فرابتشينو فلفر', price: '105' }, { name: 'فرابيه فانيليا', price: '130' },
+          { name: 'فرابيه شيكولاته', price: '130' }, { name: 'فرابيه بندق', price: '130' }
         ]
       },
       {
-        id: 'fresh-juices',
-        name: 'عصائر فريش',
-        icon: '🍹',
+        id: 'fresh-juices', name: 'عصائر فريش', icon: '🍹',
         items: [
-          { name: 'مانجو', price: '90' },
-          { name: 'جوافة', price: '90' },
-          { name: 'فراولة', price: '90' },
-          { name: 'كيوي', price: '100' },
-          { name: 'اناناس', price: '105' },
-          { name: 'فراولة حليب', price: '105' },
-          { name: 'بطيخ', price: '90' },
-          { name: 'رمان', price: '90' },
-          { name: 'عناب', price: '65' },
-          { name: 'برتقال', price: '90' },
-          { name: 'ليمون', price: '80' },
-          { name: 'ليمون نعناع', price: '85' },
-          { name: 'بلح حليب', price: '100' },
-          { name: 'موز حليب', price: '105' },
-          { name: 'جوافه حليب', price: '105' },
-          { name: 'افوكادو', price: '130' },
-          { name: 'افوكادو اسبيرسو', price: '150' },
-          { name: 'افوكادو مكسرات', price: '150' }
+          { name: 'مانجو', price: '90' }, { name: 'جوافة', price: '90' },
+          { name: 'فراولة', price: '90' }, { name: 'كيوي', price: '100' },
+          { name: 'اناناس', price: '105' }, { name: 'فراولة حليب', price: '105' },
+          { name: 'بطيخ', price: '90' }, { name: 'رمان', price: '90' },
+          { name: 'عناب', price: '65' }, { name: 'برتقال', price: '90' },
+          { name: 'ليمون', price: '80' }, { name: 'ليمون نعناع', price: '85' },
+          { name: 'بلح حليب', price: '100' }, { name: 'موز حليب', price: '105' },
+          { name: 'جوافه حليب', price: '105' }, { name: 'افوكادو', price: '130' },
+          { name: 'افوكادو اسبيرسو', price: '150' }, { name: 'افوكادو مكسرات', price: '150' }
         ]
       },
       {
-        id: 'smoothies',
-        name: 'سموزي',
-        icon: '🥤',
+        id: 'smoothies', name: 'سموزي', icon: '🥤',
         items: [
-          { name: 'سموزي مانجو', price: '90' },
-          { name: 'سموزي فراولة', price: '90' },
-          { name: 'سموزي روز بيري', price: '90' },
-          { name: 'سموزي بطيخ', price: '90' },
-          { name: 'سموزي بلو بيري', price: '90' },
-          { name: 'سموزي مكس بيري', price: '90' },
-          { name: 'سموزي ليمون', price: '80' },
-          { name: 'سموزي ليمون نعناع', price: '85' },
-          { name: 'سموزي اناناس', price: '90' },
-          { name: 'سموزي باشون', price: '95' }
+          { name: 'سموزي مانجو', price: '90' }, { name: 'سموزي فراولة', price: '90' },
+          { name: 'سموزي روز بيري', price: '90' }, { name: 'سموزي بطيخ', price: '90' },
+          { name: 'سموزي بلو بيري', price: '90' }, { name: 'سموزي مكس بيري', price: '90' },
+          { name: 'سموزي ليمون', price: '80' }, { name: 'سموزي ليمون نعناع', price: '85' },
+          { name: 'سموزي اناناس', price: '90' }, { name: 'سموزي باشون', price: '95' }
         ]
       },
       {
-        id: 'tea-hot',
-        name: 'شاي ومشروبات ساخنة',
-        icon: '🍵',
+        id: 'tea-hot', name: 'شاي ومشروبات ساخنة', icon: '🍵',
         items: [
-          { name: 'شاي كلاسيك', price: '30' },
-          { name: 'شاي اخضر', price: '35' },
-          { name: 'شاي كرك', price: '50' },
-          { name: 'شاي بحليب', price: '55' },
-          { name: 'شاي فليفر', price: '38' },
-          { name: 'ينسون', price: '35' },
-          { name: 'نعناع', price: '35' },
-          { name: 'كركديه', price: '35' },
-          { name: 'هوت سيدر', price: '65' },
-          { name: 'فيتامين سي', price: '65' },
-          { name: 'سحلب سادة', price: '70' },
-          { name: 'سحلب نكهات', price: '80' },
-          { name: 'سحلب فواكه', price: '95' },
-          { name: 'كوكتيل اعشاب', price: '49' },
+          { name: 'شاي كلاسيك', price: '30' }, { name: 'شاي اخضر', price: '35' },
+          { name: 'شاي كرك', price: '50' }, { name: 'شاي بحليب', price: '55' },
+          { name: 'شاي فليفر', price: '38' }, { name: 'ينسون', price: '35' },
+          { name: 'نعناع', price: '35' }, { name: 'كركديه', price: '35' },
+          { name: 'هوت سيدر', price: '65' }, { name: 'فيتامين سي', price: '65' },
+          { name: 'سحلب سادة', price: '70' }, { name: 'سحلب نكهات', price: '80' },
+          { name: 'سحلب فواكه', price: '95' }, { name: 'كوكتيل اعشاب', price: '49' },
           { name: 'براد شاي', price: '65' }
         ]
       },
       {
-        id: 'soft-drinks',
-        name: 'مشروبات غازية ومياه',
-        icon: '🥫',
+        id: 'soft-drinks', name: 'مشروبات غازية ومياه', icon: '🥫',
         items: [
-          { name: 'بيبسي', price: '40' },
-          { name: 'سفن اب', price: '40' },
-          { name: 'ميرندا', price: '40' },
-          { name: 'ديو', price: '45' },
-          { name: 'شويبس', price: '50' },
-          { name: 'فيروز', price: '50' },
-          { name: 'بيريل', price: '50' },
-          { name: 'ريدبول', price: '95' },
-          { name: 'تويست', price: '40' },
-          { name: 'مياه ص', price: '15' }
+          { name: 'بيبسي', price: '40' }, { name: 'سفن اب', price: '40' },
+          { name: 'ميرندا', price: '40' }, { name: 'ديو', price: '45' },
+          { name: 'شويبس', price: '50' }, { name: 'فيروز', price: '50' },
+          { name: 'بيريل', price: '50' }, { name: 'ريدبول', price: '95' },
+          { name: 'تويست', price: '40' }, { name: 'مياه ص', price: '15' }
         ]
       },
       {
-        id: 'milkshakes',
-        name: 'ميلك شيك',
-        icon: '🥛',
+        id: 'milkshakes', name: 'ميلك شيك', icon: '🥛',
         items: [
-          { name: 'ميلك شيك مانجو', price: '99' },
-          { name: 'ميلك شيك فراولة', price: '99' },
-          { name: 'ميلك شيك فانيليا', price: '95' },
-          { name: 'ميلك شيك كراميل', price: '95' },
-          { name: 'ميلك شيك شوكليت', price: '99' },
-          { name: 'ميلك شيك بلو بيري', price: '99' },
-          { name: 'ميلك شيك ميكس', price: '99' },
-          { name: 'ميلك شيك سنيكرز', price: '144' },
-          { name: 'ميلك شيك لوتس', price: '144' },
-          { name: 'ميلك شيك كيت كات', price: '144' },
-          { name: 'ميلك شيك روز بيري', price: '99' },
-          { name: 'ميلك شيك فستق', price: '144' },
-          { name: 'ميلك شيك بندق', price: '99' },
-          { name: 'ميلك شيك اوريو', price: '100' },
+          { name: 'ميلك شيك مانجو', price: '99' }, { name: 'ميلك شيك فراولة', price: '99' },
+          { name: 'ميلك شيك فانيليا', price: '95' }, { name: 'ميلك شيك كراميل', price: '95' },
+          { name: 'ميلك شيك شوكليت', price: '99' }, { name: 'ميلك شيك بلو بيري', price: '99' },
+          { name: 'ميلك شيك ميكس', price: '99' }, { name: 'ميلك شيك سنيكرز', price: '144' },
+          { name: 'ميلك شيك لوتس', price: '144' }, { name: 'ميلك شيك كيت كات', price: '144' },
+          { name: 'ميلك شيك روز بيري', price: '99' }, { name: 'ميلك شيك فستق', price: '144' },
+          { name: 'ميلك شيك بندق', price: '99' }, { name: 'ميلك شيك اوريو', price: '100' },
           { name: 'ميلك شيك باشون', price: '99' }
         ]
       },
       {
-        id: 'yogurt',
-        name: 'زبادي',
-        icon: '🥣',
+        id: 'yogurt', name: 'زبادي', icon: '🥣',
         items: [
-          { name: 'زبادي سادة', price: '65' },
-          { name: 'زبادي عسل', price: '75' },
-          { name: 'زبادي فراولة', price: '90' },
-          { name: 'زبادي مانجو', price: '90' },
-          { name: 'زبادي فواكه', price: '99' },
-          { name: 'زبادي ميكس بيري', price: '99' },
+          { name: 'زبادي سادة', price: '65' }, { name: 'زبادي عسل', price: '75' },
+          { name: 'زبادي فراولة', price: '90' }, { name: 'زبادي مانجو', price: '90' },
+          { name: 'زبادي فواكه', price: '99' }, { name: 'زبادي ميكس بيري', price: '99' },
           { name: 'زبادي روز بيري', price: '99' }
         ]
       },
       {
-        id: 'cocktails',
-        name: 'كوكتيلات وموهيتو',
-        icon: '🍸',
+        id: 'cocktails', name: 'كوكتيلات وموهيتو', icon: '🍸',
         items: [
-          { name: 'فلوريدا', price: '100' },
-          { name: 'بينا كولادا', price: '110' },
-          { name: 'كيوي كابانا', price: '100' },
-          { name: 'افوتشيك', price: '139' },
-          { name: 'تروبيكانا', price: '105' },
-          { name: 'الكتريك', price: '90' },
-          { name: 'جوافة نعناع', price: '80' },
-          { name: 'اليسكا', price: '100' },
-          { name: 'تانجو', price: '105' },
-          { name: 'هاف اند هاف', price: '99' },
-          { name: 'ايس بانانا بلو', price: '105' },
-          { name: 'مانجو بلو', price: '105' },
-          { name: 'سكوتش مينت', price: '90' },
-          { name: 'صن شاين', price: '90' },
-          { name: 'صن رايز', price: '90' },
-          { name: 'صن سيت', price: '90' },
-          { name: 'بلو باشون', price: '99' },
-          { name: 'موهيتو', price: '95' },
-          { name: 'موهيتو فليفر', price: '110' },
-          { name: 'بلو سكاي', price: '90' },
-          { name: 'الكتريك', price: '100' },
-          { name: 'كيب كورد', price: '100' },
-          { name: 'باور', price: '149' },
+          { name: 'فلوريدا', price: '100' }, { name: 'بينا كولادا', price: '110' },
+          { name: 'كيوي كابانا', price: '100' }, { name: 'افوتشيك', price: '139' },
+          { name: 'تروبيكانا', price: '105' }, { name: 'الكتريك', price: '90' },
+          { name: 'جوافة نعناع', price: '80' }, { name: 'اليسكا', price: '100' },
+          { name: 'تانجو', price: '105' }, { name: 'هاف اند هاف', price: '99' },
+          { name: 'ايس بانانا بلو', price: '105' }, { name: 'مانجو بلو', price: '105' },
+          { name: 'سكوتش مينت', price: '90' }, { name: 'صن شاين', price: '90' },
+          { name: 'صن رايز', price: '90' }, { name: 'صن سيت', price: '90' },
+          { name: 'بلو باشون', price: '99' }, { name: 'موهيتو', price: '95' },
+          { name: 'موهيتو فليفر', price: '110' }, { name: 'بلو سكاي', price: '90' },
+          { name: 'كيب كورد', price: '100' }, { name: 'باور', price: '149' },
           { name: 'موهيتو جو', price: '135' }
         ]
       },
       {
-        id: 'matcha',
-        name: 'ماتشا',
-        icon: '🍃',
+        id: 'matcha', name: 'ماتشا', icon: '🍃',
         items: [
-          { name: 'ماتشا لاتيه', price: '130' },
-          { name: 'تشيك ماتشا', price: '135' },
-          { name: 'سبانش ماتشا', price: '145' },
-          { name: 'فرابتشينو ماتشا', price: '149' }
+          { name: 'ماتشا لاتيه', price: '130' }, { name: 'تشيك ماتشا', price: '135' },
+          { name: 'سبانش ماتشا', price: '145' }, { name: 'فرابتشينو ماتشا', price: '149' }
         ]
       },
       {
-        id: 'desserts',
-        name: 'حلويات وآيس كريم',
-        icon: '🍰',
+        id: 'desserts', name: 'حلويات وآيس كريم', icon: '🍰',
         items: [
-          { name: 'بولة ايس', price: '35' },
-          { name: '3 بولة ايس', price: '75' },
-          { name: 'مادنس اوريو', price: '115' },
-          { name: 'مادنس كيك', price: '125' },
-          { name: 'فتة اوريو', price: '105' },
-          { name: 'فروت سلاط', price: '105' },
-          { name: 'فروت سلاط ايس', price: '120' },
-          { name: 'كوب جاك', price: '105' },
-          { name: 'وافل نوتيلا', price: '95' },
-          { name: 'وافل اوريو', price: '110' },
-          { name: 'وافل بستاشيو', price: '125' },
-          { name: 'وافل لوتس', price: '125' },
-          { name: 'وافل كراميل ايس', price: '130' },
-          { name: 'وافل فواكه', price: '125' },
-          { name: 'بان كيك بيستاشيو', price: '115' },
-          { name: 'بان كيك نوتيلا', price: '95' },
-          { name: 'بان كيك لوتس', price: '120' },
-          { name: 'بان كيك فواكه', price: '125' },
-          { name: 'ام علي سادة', price: '85' },
-          { name: 'ام علي مكسرات', price: '99' },
-          { name: 'ام علي فواكه', price: '120' },
-          { name: 'فرنش توست', price: '99' },
-          { name: 'فوتوشيني سويت', price: '120' },
-          { name: 'تشيز كيك', price: '110' },
-          { name: 'تشيز كيك لوتس', price: '115' },
-          { name: 'سينابون', price: '99' },
-          { name: 'تيراميسو', price: '125' },
-          { name: 'مولتن كيك', price: '115' },
-          { name: 'مولتن كيك ايس', price: '130' },
-          { name: 'شوكليت كيك', price: '115' },
-          { name: 'شوكليت نوتيلا', price: '115' },
-          { name: 'ريد فيلفت', price: '115' },
+          { name: 'بولة ايس', price: '35' }, { name: '3 بولة ايس', price: '75' },
+          { name: 'مادنس اوريو', price: '115' }, { name: 'مادنس كيك', price: '125' },
+          { name: 'فتة اوريو', price: '105' }, { name: 'فروت سلاط', price: '105' },
+          { name: 'فروت سلاط ايس', price: '120' }, { name: 'كوب جاك', price: '105' },
+          { name: 'وافل نوتيلا', price: '95' }, { name: 'وافل اوريو', price: '110' },
+          { name: 'وافل بستاشيو', price: '125' }, { name: 'وافل لوتس', price: '125' },
+          { name: 'وافل كراميل ايس', price: '130' }, { name: 'وافل فواكه', price: '125' },
+          { name: 'بان كيك بيستاشيو', price: '115' }, { name: 'بان كيك نوتيلا', price: '95' },
+          { name: 'بان كيك لوتس', price: '120' }, { name: 'بان كيك فواكه', price: '125' },
+          { name: 'ام علي سادة', price: '85' }, { name: 'ام علي مكسرات', price: '99' },
+          { name: 'ام علي فواكه', price: '120' }, { name: 'فرنش توست', price: '99' },
+          { name: 'فوتوشيني سويت', price: '120' }, { name: 'تشيز كيك', price: '110' },
+          { name: 'تشيز كيك لوتس', price: '115' }, { name: 'سينابون', price: '99' },
+          { name: 'تيراميسو', price: '125' }, { name: 'مولتن كيك', price: '115' },
+          { name: 'مولتن كيك ايس', price: '130' }, { name: 'شوكليت كيك', price: '115' },
+          { name: 'شوكليت نوتيلا', price: '115' }, { name: 'ريد فيلفت', price: '115' },
           { name: 'تشيز بيستاشيو', price: '130' }
         ]
       },
       {
-        id: 'shisha-extras',
-        name: 'شيشة وإضافات',
-        icon: '✨',
+        id: 'shisha-extras', name: 'شيشة وإضافات', icon: '✨',
         items: [
-          { name: 'شيشة معسل', price: '40' },
-          { name: 'اسكندراني', price: '70' },
-          { name: 'فواكه', price: '120' },
-          { name: 'لي طبي', price: '15' },
-          { name: 'فليفر', price: '15' },
-          { name: 'حليب', price: '15' },
-          { name: 'مكسرات', price: '25' },
-          { name: 'عسل', price: '15' }
+          { name: 'شيشة معسل', price: '40' }, { name: 'اسكندراني', price: '70' },
+          { name: 'فواكه', price: '120' }, { name: 'لي طبي', price: '15' },
+          { name: 'فليفر', price: '15' }, { name: 'حليب', price: '15' },
+          { name: 'مكسرات', price: '25' }, { name: 'عسل', price: '15' }
         ]
       }
     ];
@@ -1037,7 +959,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     // -------------------------------------------------------------------------
-    // 2. LOGO, STORAGE KEYS & ROUTING
+    // 2. LOGO, STORAGE KEYS & TWO-DEVICE ROLE SYSTEM
     // -------------------------------------------------------------------------
     const DEFAULT_LOGO_SVG = `
       <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
@@ -1052,25 +974,106 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     `;
 
     const KEYS = {
-      CUSTOMERS: 'jostory_v7_customers',
-      REQUESTS: 'jostory_v7_requests',
-      FEEDBACK: 'jostory_v7_feedback',
-      ACTIVITY: 'jostory_v7_activity',
-      ACTIVE_CUST_ID: 'jostory_v7_customer_id',
-      ADMIN_PIN: 'jostory_v7_admin_pin',
-      ADMIN_UNLOCKED: 'jostory_v7_admin_unlocked',
-      BASE_URL: 'jostory_v7_base_url',
-      CUSTOM_LOGO: 'jostory_v7_custom_logo',
-      SUPABASE_CFG: 'jostory_v7_supabase_cfg',
-      SOUND_ENABLED: 'jostory_v7_sound'
+      CUSTOMERS: 'jostory_v8_customers',
+      REQUESTS: 'jostory_v8_requests',
+      FEEDBACK: 'jostory_v8_feedback',
+      ACTIVITY: 'jostory_v8_activity',
+      ACTIVE_CUST_ID: 'jostory_v8_customer_id',
+      ADMIN_PIN: 'jostory_v8_admin_pin',
+      OWNER_PIN: 'jostory_v8_owner_pin',
+      ADMIN_UNLOCKED: 'jostory_v8_admin_unlocked',
+      SESSION_ROLE: 'jostory_v8_session_role',
+      DEVICE_ROLE: 'jostory_v8_device_role',
+      BASE_URL: 'jostory_v8_base_url',
+      CUSTOM_LOGO: 'jostory_v8_custom_logo',
+      SUPABASE_CFG: 'jostory_v8_supabase_cfg',
+      SOUND_ENABLED: 'jostory_v8_sound'
     };
+
+    let selectedLoginRole = 'cashier';
+
+    function getActiveSessionRole() {
+      try {
+        const r = sessionStorage.getItem(KEYS.SESSION_ROLE);
+        return (r === 'owner' || r === 'cashier') ? r : 'cashier';
+      } catch (e) {
+        return 'cashier';
+      }
+    }
+
+    function isOwnerSession() {
+      return getActiveSessionRole() === 'owner';
+    }
+
+    function getDeviceLabel() {
+      return isOwnerSession() ? 'المالك' : 'الكاشير';
+    }
+
+    function getDeviceBadgeText() {
+      return isOwnerSession() ? '📱 المالك (تحكم كامل)' : '🖥️ وضع الكاشير (صلاحيات محدودة)';
+    }
+
+    function selectLoginRole(role) {
+      selectedLoginRole = role === 'owner' ? 'owner' : 'cashier';
+      const activeCls = 'p-3 rounded-2xl border text-center transition bg-[#2f2115] border-[#d4af37] text-white';
+      const inactiveCls = 'p-3 rounded-2xl border text-center transition bg-[#1a120b] border-[#44301f] text-stone-300 hover:border-[#d4af37]/60';
+      const lc = document.getElementById('login-role-cashier');
+      const lo = document.getElementById('login-role-owner');
+      if (lc && lo) {
+        lc.className = selectedLoginRole === 'cashier' ? activeCls : inactiveCls;
+        lo.className = selectedLoginRole === 'owner' ? activeCls : inactiveCls;
+      }
+      const lbl = document.getElementById('login-pin-label');
+      if (lbl) {
+        lbl.textContent = selectedLoginRole === 'owner'
+          ? 'رمز دخول المالك السري (Owner PIN)'
+          : 'رمز دخول الكاشير (Cashier PIN)';
+      }
+      const inp = document.getElementById('admin-pin-input');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+    }
+
+    function applyRBACUI() {
+      const owner = isOwnerSession();
+      // Show/Hide all Owner-only controls (Feedback tab, Settings tab, Clear Log button)
+      document.querySelectorAll('.owner-only').forEach(el => {
+        el.classList.toggle('hidden', !owner);
+      });
+      // Adjust admin nav grid columns (3 tabs for Cashier, 5 tabs for Owner)
+      const nav = document.getElementById('admin-nav-grid');
+      if (nav) {
+        nav.className = owner
+          ? 'grid grid-cols-2 sm:grid-cols-5 gap-2 bg-[#1a120b] p-1.5 rounded-2xl border border-[#44301f]'
+          : 'grid grid-cols-3 gap-2 bg-[#1a120b] p-1.5 rounded-2xl border border-[#44301f]';
+      }
+      // Update Header Badge
+      const badge = document.getElementById('header-device-badge');
+      if (badge) {
+        badge.textContent = getDeviceBadgeText();
+        badge.className = owner
+          ? 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-400 text-[#1a120b]'
+          : 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#d4af37] text-[#1a120b]';
+      }
+    }
+
+    function enterOwnerCashierPreview() {
+      if (!isOwnerSession()) return;
+      try { sessionStorage.setItem(KEYS.SESSION_ROLE, 'cashier'); } catch (e) {}
+      applyRBACUI();
+      switchAdminTab('requests');
+      renderAdminDashboard();
+      showToast('تم الانتقال إلى وضع الكاشير المحدود. للعودة للمالك اضغط قفل وأدخل رمز المالك.', '🖥️');
+    }
 
     function isCustomerRoute() {
       const params = new URLSearchParams(window.location.search);
       return params.get('mode') === 'customer';
     }
 
-    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_v7_channel') : null;
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_v8_channel') : null;
     let lastKnownPendingCount = -1;
     let selectedFeedbackRating = 5;
 
@@ -1104,6 +1107,104 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       try { localStorage.removeItem(KEYS.CUSTOM_LOGO); } catch (e) {}
       renderLogos();
       showToast('تمت استعادة اللوجو الافتراضي.', '☕');
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. ADMIN AUTH & TABS (Strict Two-PIN RBAC)
+    // -------------------------------------------------------------------------
+    function getStoredCashierPin() {
+      try { return localStorage.getItem(KEYS.ADMIN_PIN) || '1234'; } catch (e) { return '1234'; }
+    }
+    function getStoredOwnerPin() {
+      try { return localStorage.getItem(KEYS.OWNER_PIN) || '9999'; } catch (e) { return '9999'; }
+    }
+    function isAdminUnlocked() {
+      try { return sessionStorage.getItem(KEYS.ADMIN_UNLOCKED) === '1'; } catch (e) { return false; }
+    }
+    function handleAdminPinSubmit(e) {
+      e.preventDefault();
+      const entered = (document.getElementById('admin-pin-input')?.value || '').trim();
+      const requiredPin = selectedLoginRole === 'owner' ? getStoredOwnerPin() : getStoredCashierPin();
+
+      if (entered === requiredPin) {
+        try {
+          sessionStorage.setItem(KEYS.ADMIN_UNLOCKED, '1');
+          sessionStorage.setItem(KEYS.SESSION_ROLE, selectedLoginRole);
+          localStorage.setItem(KEYS.DEVICE_ROLE, selectedLoginRole);
+        } catch (err) {}
+        document.getElementById('admin-pin-input').value = '';
+        bootAdminMode();
+        showToast(`تم فتح لوحة التحكم (${getDeviceLabel()}).`, selectedLoginRole === 'owner' ? '📱' : '🖥️');
+      } else {
+        showToast(
+          selectedLoginRole === 'owner'
+            ? 'رمز المالك غير صحيح! لا يمكن فتح وضع المالك برمز الكاشير.'
+            : 'رمز الكاشير غير صحيح.',
+          '❌'
+        );
+      }
+    }
+    function lockAdminSession() {
+      try {
+        sessionStorage.removeItem(KEYS.ADMIN_UNLOCKED);
+        sessionStorage.removeItem(KEYS.SESSION_ROLE);
+      } catch (e) {}
+      document.getElementById('admin-dashboard-shell').classList.add('hidden');
+      document.getElementById('admin-pin-screen').classList.remove('hidden');
+      selectLoginRole('cashier');
+      showToast('تم قفل الشاشة.', '🔒');
+    }
+    function handleChangeOwnerPin(e) {
+      e.preventDefault();
+      if (!isOwnerSession()) return;
+      const nextPin = (document.getElementById('new-owner-pin-input')?.value || '').trim();
+      if (nextPin.length < 4) {
+        showToast('يجب أن يكون رمز المالك 4 أرقام على الأقل.', '⚠️');
+        return;
+      }
+      try { localStorage.setItem(KEYS.OWNER_PIN, nextPin); } catch (err) {}
+      document.getElementById('new-owner-pin-input').value = '';
+      const hint = document.getElementById('default-pin-hint');
+      if (hint) hint.classList.add('hidden');
+      logActivity('🔑 تغيير رمز دخول المالك السري');
+      showToast('تم تحديث رمز دخول المالك السري.', '🔑');
+    }
+    function handleChangeCashierPin(e) {
+      e.preventDefault();
+      if (!isOwnerSession()) return;
+      const nextPin = (document.getElementById('new-cashier-pin-input')?.value || '').trim();
+      if (nextPin.length < 4) {
+        showToast('يجب أن يكون رمز الكاشير 4 أرقام على الأقل.', '⚠️');
+        return;
+      }
+      try { localStorage.setItem(KEYS.ADMIN_PIN, nextPin); } catch (err) {}
+      document.getElementById('new-cashier-pin-input').value = '';
+      const hint = document.getElementById('default-pin-hint');
+      if (hint) hint.classList.add('hidden');
+      logActivity('🔑 تغيير رمز دخول الكاشير');
+      showToast('تم تحديث رمز دخول الكاشير.', '🔑');
+    }
+    function switchAdminTab(tabName) {
+      // Strictly block Cashier from accessing Owner-only tabs
+      if (!isOwnerSession() && (tabName === 'feedback' || tabName === 'database')) {
+        tabName = 'requests';
+      }
+      ['requests', 'feedback', 'customers', 'qr', 'database'].forEach(t => {
+        const panel = document.getElementById(`admin-panel-${t}`);
+        const btn = document.getElementById(`admin-tab-btn-${t}`);
+        const active = t === tabName;
+        if (panel) panel.classList.toggle('hidden', !active);
+        if (btn) {
+          const ownerOnlyClass = (t === 'feedback' || t === 'database') ? 'owner-only ' : '';
+          btn.className = active
+            ? `${ownerOnlyClass}py-2.5 px-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 bg-[#d4af37] text-[#1a120b]`
+            : `${ownerOnlyClass}py-2.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-stone-300 hover:text-white`;
+        }
+      });
+      if (!isOwnerSession()) applyRBACUI();
+      if (tabName === 'qr') renderQRStand();
+      if (tabName === 'customers') renderCashierCustomers();
+      if (tabName === 'feedback' && isOwnerSession()) renderAdminFeedback();
     }
 
     // -------------------------------------------------------------------------
@@ -1144,17 +1245,26 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     function getActivity() { return readJSON(KEYS.ACTIVITY, []); }
-    function logActivity(text) {
+
+    /**
+     * Logs an action into the live activity feed.
+     * Automatically prefixes Admin actions with the active device label ([الكاشير] or [الجهاز الشخصي]).
+     */
+    function logActivity(text, isAdminAction = true) {
       const list = getActivity();
       const time = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-      list.unshift({ id: 'act_' + Date.now(), text, time });
-      writeJSON(KEYS.ACTIVITY, list.slice(0, 50));
+      const prefix = isAdminAction ? `[${getDeviceLabel()}] ` : '';
+      list.unshift({ id: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 4), text: `${prefix}${text}`, time });
+      writeJSON(KEYS.ACTIVITY, list.slice(0, 60));
       broadcastUpdate();
+      pushSupabaseSnapshot();
       if (!isCustomerRoute()) renderActivityFeed();
     }
 
     function clearActivityLog() {
       writeJSON(KEYS.ACTIVITY, []);
+      broadcastUpdate();
+      pushSupabaseSnapshot();
       renderActivityFeed();
       showToast('تم مسح السجل.', '🧹');
     }
@@ -1176,236 +1286,8 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     // -------------------------------------------------------------------------
-    // 4. SOUND CHIME
+    // 7.5. REFRESH HELPER
     // -------------------------------------------------------------------------
-    function isSoundEnabled() { return readJSON(KEYS.SOUND_ENABLED, true); }
-    function toggleSoundChime() {
-      const next = !isSoundEnabled();
-      writeJSON(KEYS.SOUND_ENABLED, next);
-      updateSoundButtonUI();
-      if (next) playChimeTone();
-    }
-    function updateSoundButtonUI() {
-      const btn = document.getElementById('btn-sound-toggle');
-      if (btn) btn.textContent = isSoundEnabled() ? '🔔 الصوت: مفعّل' : '🔕 الصوت: صامت';
-    }
-    function playChimeTone() {
-      if (!isSoundEnabled()) return;
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.36);
-      } catch (e) {}
-    }
-
-    // -------------------------------------------------------------------------
-    // 5. SUPABASE SYNC
-    // -------------------------------------------------------------------------
-    function getSupabaseConfig() { return readJSON(KEYS.SUPABASE_CFG, null); }
-    function saveSupabaseConfig() {
-      const url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
-      const key = (document.getElementById('sb-key-input')?.value || '').trim();
-      if (!url || !key) {
-        showToast('أدخل Supabase URL و Anon Key أولاً.', '⚠️');
-        return;
-      }
-      writeJSON(KEYS.SUPABASE_CFG, { url, key });
-      updateStorageBadges();
-      showToast('تم حفظ إعدادات الربط السحابي.', '☁️');
-      syncWithSupabase(true);
-    }
-    function clearSupabaseConfig() {
-      try { localStorage.removeItem(KEYS.SUPABASE_CFG); } catch (e) {}
-      document.getElementById('sb-url-input').value = '';
-      document.getElementById('sb-key-input').value = '';
-      updateStorageBadges();
-      showToast('تم الفصل والعودة للتخزين المحلي.', '💻');
-    }
-    async function pushSupabaseSnapshot() {
-      const cfg = getSupabaseConfig();
-      if (!cfg || !cfg.url || !cfg.key) return;
-      const statusEl = document.getElementById('sb-sync-status');
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?on_conflict=id`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': cfg.key,
-            'Authorization': `Bearer ${cfg.key}`,
-            'Prefer': 'resolution=merge-duplicates,return=minimal'
-          },
-          body: JSON.stringify([{
-            id: 'jostory_main',
-            payload: {
-              customers: getCustomers(),
-              requests: getRequests(),
-              feedbacks: getFeedbacks(),
-              activity: getActivity(),
-              updatedAt: new Date().toISOString()
-            }
-          }])
-        });
-        if (res.ok && statusEl) statusEl.textContent = `✓ تمت المزامنة (${new Date().toLocaleTimeString('ar-EG')})`;
-      } catch (err) {
-        if (statusEl) statusEl.textContent = 'تعذر الاتصال بالسحابة حالياً، البيانات محفوظة محلياً.';
-      }
-    }
-    async function syncWithSupabase(notifyUser = false) {
-      const cfg = getSupabaseConfig();
-      if (!cfg || !cfg.url || !cfg.key) {
-        if (notifyUser) showToast('أدخل بيانات Supabase أولاً.', '⚠️');
-        return;
-      }
-      const statusEl = document.getElementById('sb-sync-status');
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload`, {
-          headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
-        });
-        if (!res.ok) return;
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
-          const p = rows[0].payload;
-          if (Array.isArray(p.customers)) writeJSON(KEYS.CUSTOMERS, p.customers);
-          if (Array.isArray(p.requests)) writeJSON(KEYS.REQUESTS, p.requests);
-          if (Array.isArray(p.feedbacks)) writeJSON(KEYS.FEEDBACK, p.feedbacks);
-          if (Array.isArray(p.activity)) writeJSON(KEYS.ACTIVITY, p.activity);
-          handleExternalDataChange();
-          if (statusEl) statusEl.textContent = `✓ محدّث من Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
-          if (notifyUser) showToast('تم تحديث البيانات من Supabase.', '☁️');
-        }
-      } catch (err) {}
-    }
-    function copySupabaseSql() {
-      const sql = document.getElementById('supabase-sql-snippet')?.textContent || '';
-      const ta = document.createElement('textarea');
-      ta.value = sql;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('تم نسخ كود SQL.', '📋');
-    }
-    function updateStorageBadges() {
-      const cfg = getSupabaseConfig();
-      const connected = Boolean(cfg && cfg.url && cfg.key);
-      const pill = document.getElementById('storage-mode-pill');
-      const badge = document.getElementById('db-status-badge');
-      if (pill) pill.textContent = connected ? 'متصل بـ Supabase' : 'تخزين محلي';
-      if (badge) badge.textContent = connected ? 'Supabase مفعّل' : 'تخزين محلي فقط';
-    }
-
-    // -------------------------------------------------------------------------
-    // 6. JSON BACKUP
-    // -------------------------------------------------------------------------
-    function exportJsonBackup() {
-      const payload = {
-        cafe: 'JO STORY CAFE',
-        exportedAt: new Date().toISOString(),
-        customers: getCustomers(),
-        requests: getRequests(),
-        feedbacks: getFeedbacks(),
-        activity: getActivity()
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `jostory-cafe-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('تم تصدير النسخة الاحتياطية JSON.', '⬇️');
-    }
-    function handleJsonImport(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          if (Array.isArray(parsed.customers)) writeJSON(KEYS.CUSTOMERS, parsed.customers);
-          if (Array.isArray(parsed.requests)) writeJSON(KEYS.REQUESTS, parsed.requests);
-          if (Array.isArray(parsed.feedbacks)) writeJSON(KEYS.FEEDBACK, parsed.feedbacks);
-          if (Array.isArray(parsed.activity)) writeJSON(KEYS.ACTIVITY, parsed.activity);
-          broadcastUpdate();
-          renderAdminDashboard();
-          showToast('تم استيراد البيانات بنجاح.', '⬆️');
-        } catch (err) {
-          showToast('ملف JSON غير صالح.', '⚠️');
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    }
-
-    // -------------------------------------------------------------------------
-    // 7. ADMIN AUTH & TABS
-    // -------------------------------------------------------------------------
-    function getStoredAdminPin() {
-      try { return localStorage.getItem(KEYS.ADMIN_PIN) || '1234'; } catch (e) { return '1234'; }
-    }
-    function isAdminUnlocked() {
-      try { return sessionStorage.getItem(KEYS.ADMIN_UNLOCKED) === '1'; } catch (e) { return false; }
-    }
-    function handleAdminPinSubmit(e) {
-      e.preventDefault();
-      const entered = (document.getElementById('admin-pin-input')?.value || '').trim();
-      if (entered === getStoredAdminPin()) {
-        try { sessionStorage.setItem(KEYS.ADMIN_UNLOCKED, '1'); } catch (err) {}
-        document.getElementById('admin-pin-input').value = '';
-        bootAdminMode();
-        showToast('تم فتح لوحة تحكم الأدمن.', '🖥️');
-      } else {
-        showToast('رمز الدخول غير صحيح.', '❌');
-      }
-    }
-    function lockAdminSession() {
-      try { sessionStorage.removeItem(KEYS.ADMIN_UNLOCKED); } catch (e) {}
-      document.getElementById('admin-dashboard-shell').classList.add('hidden');
-      document.getElementById('admin-pin-screen').classList.remove('hidden');
-      showToast('تم قفل الشاشة.', '🔒');
-    }
-    function handleChangeAdminPin(e) {
-      e.preventDefault();
-      const nextPin = (document.getElementById('new-admin-pin-input')?.value || '').trim();
-      if (nextPin.length < 4) {
-        showToast('يجب أن يكون الرمز 4 أرقام على الأقل.', '⚠️');
-        return;
-      }
-      try { localStorage.setItem(KEYS.ADMIN_PIN, nextPin); } catch (err) {}
-      document.getElementById('new-admin-pin-input').value = '';
-      const hint = document.getElementById('default-pin-hint');
-      if (hint) hint.classList.add('hidden');
-      showToast('تم تحديث رمز دخول الأدمن.', '🔑');
-    }
-    function switchAdminTab(tabName) {
-      ['requests', 'feedback', 'customers', 'qr', 'database'].forEach(t => {
-        const panel = document.getElementById(`admin-panel-${t}`);
-        const btn = document.getElementById(`admin-tab-btn-${t}`);
-        const active = t === tabName;
-        if (panel) panel.classList.toggle('hidden', !active);
-        if (btn) {
-          btn.className = active
-            ? 'py-2.5 px-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 bg-[#d4af37] text-[#1a120b]'
-            : 'py-2.5 px-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 text-stone-300 hover:text-white';
-        }
-      });
-      if (tabName === 'qr') renderQRStand();
-      if (tabName === 'customers') renderCashierCustomers();
-      if (tabName === 'feedback') renderAdminFeedback();
-    }
     function manualAdminRefresh() {
       syncWithSupabase(false);
       renderAdminDashboard();
@@ -1454,7 +1336,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     // -------------------------------------------------------------------------
-    // 9. ADMIN ACTIONS (Approve unlocks Guest Feedback!)
+    // 9. ADMIN ACTIONS (Every action prefixed with active device label)
     // -------------------------------------------------------------------------
     function approveRequest(requestId) {
       const requests = getRequests();
@@ -1474,17 +1356,16 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         customer.lastVisitAt = Date.now();
         saveCustomers(customers);
         saveRequests(requests);
-        logActivity(`🎁 صرف الأدمن مكافأة (مشروب هدية + خصم 20%) للعميل ${customer.name}`);
+        logActivity(`🎁 صرف مكافأة (مشروب هدية + خصم 20%) للعميل ${customer.name}`);
         showToast(`تم صرف المكافأة وتصفير كارت ${customer.name}.`, '🎁');
       } else {
         if (customer.stamps < 10) customer.stamps += 1;
         customer.totalVisits = (customer.totalVisits || 0) + 1;
         customer.lastVisitAt = Date.now();
-        // Unlock feedback box for this customer
         customer.pendingFeedbackForReq = req.id;
         saveCustomers(customers);
         saveRequests(requests);
-        logActivity(`✅ وافق الأدمن على ختم زيارة لـ ${customer.name} (${customer.stamps}/10)`);
+        logActivity(`✅ وافق على ختم زيارة لـ ${customer.name} (${customer.stamps}/10)`);
         showToast(`تمت الموافقة وإضافة ختم لـ ${customer.name}. سيظهر له مربع التقييم.`, '✅');
       }
       renderAdminDashboard();
@@ -1497,7 +1378,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       req.status = 'rejected';
       req.decidedAt = Date.now();
       saveRequests(requests);
-      logActivity(`❌ رفض الأدمن طلب ${req.name} (${req.phone})`);
+      logActivity(`❌ رفض طلب ${req.name} (${req.phone})`);
       renderAdminDashboard();
       showToast(`تم رفض طلب ${req.name}.`, '❌');
     }
@@ -1520,7 +1401,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         name, phone, stamps: 0, totalVisits: 0, redeemedCount: 0, pendingFeedbackForReq: null, createdAt: Date.now()
       });
       saveCustomers(customers);
-      logActivity(`أضاف الأدمن عميلاً جديداً: ${name} (${phone})`);
+      logActivity(`➕ أضاف عميلاً جديداً: ${name} (${phone})`);
       document.getElementById('admin-add-name').value = '';
       document.getElementById('admin-add-phone').value = '';
       renderAdminDashboard();
@@ -1528,6 +1409,11 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     function adminAdjustStamp(customerId, delta) {
+      // Cashier can ONLY add (+1), cannot subtract (-1)
+      if (delta < 0 && !isOwnerSession()) {
+        showToast('خصم الأختام مسموح للمالك فقط.', '🔒');
+        return;
+      }
       const customers = getCustomers();
       const c = customers.find(x => x.id === customerId);
       if (!c) return;
@@ -1536,7 +1422,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       c.stamps = next;
       if (delta > 0) c.totalVisits = (c.totalVisits || 0) + 1;
       saveCustomers(customers);
-      logActivity(`تعديل يدوي لـ ${c.name}: الأختام الآن ${c.stamps}/10`);
+      logActivity(`${delta > 0 ? '➕' : '➖'} تعديل يدوي لـ ${c.name}: الأختام الآن ${c.stamps}/10`);
       renderAdminDashboard();
       showToast(`أختام ${c.name}: ${c.stamps}/10.`, '☕');
     }
@@ -1548,18 +1434,23 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       c.stamps = 0;
       c.redeemedCount = (c.redeemedCount || 0) + 1;
       saveCustomers(customers);
-      logActivity(`🎁 صرف الأدمن مكافأة الزيارة العاشرة لـ ${c.name}`);
+      logActivity(`🎁 صرف مكافأة الزيارة العاشرة لـ ${c.name}`);
       renderAdminDashboard();
       showToast(`تم صرف المكافأة وتصفير كارت ${c.name}.`, '🎁');
     }
 
     function adminDeleteCustomer(customerId) {
+      // Strictly Owner only
+      if (!isOwnerSession()) {
+        showToast('حذف العملاء مسموح للمالك فقط.', '🔒');
+        return;
+      }
       const customers = getCustomers();
       const target = customers.find(x => x.id === customerId);
       if (!target) return;
       saveCustomers(customers.filter(x => x.id !== customerId));
       saveRequests(getRequests().filter(r => r.customerId !== customerId && r.phone !== target.phone));
-      logActivity(`🗑️ حذف الأدمن العميل: ${target.name}`);
+      logActivity(`🗑️ حذف العميل: ${target.name}`);
       renderAdminDashboard();
       showToast(`تم حذف ${target.name}.`, '🗑️');
     }
@@ -1703,9 +1594,9 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button onclick="adminAdjustStamp('${c.id}', 1)" class="px-2.5 py-1.5 rounded-xl bg-[#2f2115] hover:bg-[#44301f] text-xs font-black text-[#d4af37] border border-[#44301f]">+1</button>
-              <button onclick="adminAdjustStamp('${c.id}', -1)" class="px-2.5 py-1.5 rounded-xl bg-[#2f2115] hover:bg-[#44301f] text-xs font-bold text-stone-300 border border-[#44301f]">-1</button>
+              ${isOwnerSession() ? `<button onclick="adminAdjustStamp('${c.id}', -1)" class="px-2.5 py-1.5 rounded-xl bg-[#2f2115] hover:bg-[#44301f] text-xs font-bold text-stone-300 border border-[#44301f]">-1</button>` : ''}
               ${ready ? `<button onclick="adminRedeemAndReset('${c.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#1a120b] text-xs font-black">🎁 صرف</button>` : ''}
-              <button onclick="adminDeleteCustomer('${c.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-800/50 text-xs font-bold">🗑️</button>
+              ${isOwnerSession() ? `<button onclick="adminDeleteCustomer('${c.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-800/50 text-xs font-bold">🗑️</button>` : ''}
             </div>
           </div>
         `;
@@ -1718,12 +1609,21 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       const items = getActivity();
       container.innerHTML = items.length === 0
         ? `<div class="bg-[#1a120b] border border-[#44301f] rounded-2xl p-4 text-center text-xs text-stone-500 font-bold">لا توجد أنشطة مسجلة بعد.</div>`
-        : items.map(a => `
-            <div class="bg-[#1a120b] border border-[#44301f] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-              <span class="font-bold text-[#fdf6e3]">${a.text}</span>
-              <span class="text-[11px] text-stone-400 shrink-0">${a.time}</span>
-            </div>
-          `).join('');
+        : items.map(a => {
+            const isOwner = a.text.startsWith('[المالك]') || a.text.startsWith('[الجهاز الشخصي]');
+            const isCashier = a.text.startsWith('[الكاشير]');
+            const badgeColor = isOwner
+              ? 'border-r-4 border-r-emerald-400'
+              : isCashier
+                ? 'border-r-4 border-r-[#d4af37]'
+                : '';
+            return `
+              <div class="bg-[#1a120b] border border-[#44301f] ${badgeColor} rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-[#fdf6e3]">${a.text}</span>
+                <span class="text-[11px] text-stone-400 shrink-0">${a.time}</span>
+              </div>
+            `;
+          }).join('');
     }
 
     // -------------------------------------------------------------------------
@@ -1767,7 +1667,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         };
         customers.unshift(customer);
         saveCustomers(customers);
-        logActivity(`عميل جديد سجّل من الموبايل: ${customer.name} (${customer.phone})`);
+        logActivity(`👤 عميل جديد سجّل من الموبايل: ${customer.name} (${customer.phone})`, false);
       } else {
         customer.name = name;
         saveCustomers(customers);
@@ -1803,7 +1703,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         type: 'stamp', status: 'pending', requestedAt: Date.now()
       });
       saveRequests(requests);
-      logActivity(`✋ طلب ختم زيارة اليوم من ${customer.name} (${customer.phone})`);
+      logActivity(`✋ طلب ختم زيارة اليوم من ${customer.name} (${customer.phone})`, false);
       renderCustomerView();
       showToast('تم إرسال طلبك للكاشير... في انتظار الموافقة.', '⏳');
     }
@@ -1823,7 +1723,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         type: 'redeem', status: 'pending', requestedAt: Date.now()
       });
       saveRequests(requests);
-      logActivity(`🎁 طلب صرف مكافأة من ${customer.name} (${customer.phone})`);
+      logActivity(`🎁 طلب صرف مكافأة من ${customer.name} (${customer.phone})`, false);
       renderCustomerView();
       showToast('تم إرسال طلب صرف المكافأة للكاشير.', '🎁');
     }
@@ -1865,7 +1765,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       customer.pendingFeedbackForReq = null;
       saveFeedbacks(feedbacks);
       saveCustomers(customers);
-      logActivity(`⭐ تقييم جديد (${selectedFeedbackRating}/5) من ${customer.name}`);
+      logActivity(`⭐ تقييم جديد (${selectedFeedbackRating}/5) من ${customer.name}`, false);
       document.getElementById('feedback-comment-input').value = '';
       renderCustomerView();
       showToast('شكراً لتقييمك! رأيك يهمنا في JO STORY CAFE.', '💛');
@@ -1953,14 +1853,13 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
 
       rejectedBox.classList.toggle('hidden', !(!pendingReq && latestReq && latestReq.status === 'rejected'));
 
-      // Show Feedback Box automatically after Admin approves a stamp
       const showFb = Boolean(customer.pendingFeedbackForReq);
       feedbackBox.classList.toggle('hidden', !showFb);
       if (showFb) setFeedbackRating(selectedFeedbackRating);
     }
 
     // -------------------------------------------------------------------------
-    // 12. TOAST & BOOT ROUTER
+    // 12. TOAST & BOOT ROUTER (4-second Supabase polling)
     // -------------------------------------------------------------------------
     let toastTimer = null;
     function showToast(msg, icon = '☕') {
@@ -1976,6 +1875,8 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     function bootAdminMode() {
       document.getElementById('admin-pin-screen').classList.add('hidden');
       document.getElementById('admin-dashboard-shell').classList.remove('hidden');
+      applyRBACUI();
+      switchAdminTab('requests');
       updateStorageBadges();
       updateSoundButtonUI();
       try {
@@ -1991,7 +1892,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       renderAdminDashboard();
       if (sbCfg && sbCfg.url && sbCfg.key) {
         syncWithSupabase(false);
-        setInterval(() => syncWithSupabase(false), 6000);
+        setInterval(() => syncWithSupabase(false), 4000);
       }
     }
 
@@ -2007,11 +1908,12 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         const sbCfg = getSupabaseConfig();
         if (sbCfg && sbCfg.url && sbCfg.key) {
           syncWithSupabase(false);
-          setInterval(() => syncWithSupabase(false), 6000);
+          setInterval(() => syncWithSupabase(false), 4000);
         }
       } else {
         document.getElementById('customer-locked-shell').remove();
-        if (getStoredAdminPin() !== '1234') {
+        selectLoginRole('cashier');
+        if (getStoredCashierPin() !== '1234' || getStoredOwnerPin() !== '9999') {
           const hint = document.getElementById('default-pin-hint');
           if (hint) hint.classList.add('hidden');
         }
