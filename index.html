@@ -507,6 +507,7 @@
   payload jsonb not null default '{}'::jsonb
 );
 alter table loyalty_state enable row level security;
+drop policy if exists "public_rw" on loyalty_state;
 create policy "public_rw" on loyalty_state for all using (true) with check (true);</pre>
           </div>
         </div>
