@@ -1081,6 +1081,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('jostory_v8_channel') : null;
     let lastKnownPendingCount = -1;
     let lastKnownCustomerCount = -1;
+    let seenCustomerIds = null;
     let selectedFeedbackRating = 5;
 
     function renderLogos() {
@@ -1422,6 +1423,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
           }])
         });
         if (res.ok && statusEl) statusEl.textContent = `✓ تمت المزامنة (${new Date().toLocaleTimeString('ar-EG')})`;
+        else if (statusEl) statusEl.textContent = `⚠️ خطأ رفع (${res.status}) — تحقق من صلاحيات Supabase`;
       } catch (err) {
         if (statusEl) statusEl.textContent = 'تعذر الاتصال بالسحابة حالياً، البيانات محفوظة محلياً.';
       }
@@ -1438,12 +1440,14 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
           cache: 'no-store',
           headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (statusEl) statusEl.textContent = `⚠️ فشل السحب (${res.status}) — تأكد من جدول loyalty_state والمفتاح`;
+          return;
+        }
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
           const p = rows[0].payload;
           const prevCustomers = getCustomers();
-          const prevCount = prevCustomers.length;
 
           const mergedCustomers = Array.isArray(p.customers)
             ? mergeArraysById(prevCustomers, p.customers, 'id').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
@@ -1463,16 +1467,22 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
           writeJSON(KEYS.FEEDBACK, mergedFeedbacks);
           writeJSON(KEYS.ACTIVITY, mergedActivity);
 
-          if (!isCustomerRoute() && lastKnownCustomerCount !== -1 && mergedCustomers.length > prevCount) {
-            const newest = mergedCustomers[0];
-            const banner = document.getElementById('live-guest-entry-banner');
-            const bannerText = document.getElementById('live-guest-entry-text');
-            if (banner && bannerText && newest) {
-              bannerText.textContent = `🟢 دخل الآن من الموبايل: ${newest.name} (${newest.phone})`;
-              banner.classList.remove('hidden');
+          if (seenCustomerIds === null) {
+            seenCustomerIds = new Set(mergedCustomers.map(c => c.id || c.phone));
+          } else if (!isCustomerRoute()) {
+            const newlyArrived = mergedCustomers.filter(c => !seenCustomerIds.has(c.id || c.phone));
+            if (newlyArrived.length > 0) {
+              const newest = newlyArrived[0];
+              const banner = document.getElementById('live-guest-entry-banner');
+              const bannerText = document.getElementById('live-guest-entry-text');
+              if (banner && bannerText && newest) {
+                bannerText.textContent = `🟢 دخل الآن من الموبايل: ${newest.name} (${newest.phone})`;
+                banner.classList.remove('hidden');
+              }
+              playChimeTone();
+              showToast(`عميل جديد فتح الكارت من الموبايل: ${newest.name}`, '🟢');
             }
-            playChimeTone();
-            showToast(`عميل جديد فتح الكارت من الموبايل: ${newest.name}`, '🟢');
+            mergedCustomers.forEach(c => seenCustomerIds.add(c.id || c.phone));
           }
           lastKnownCustomerCount = mergedCustomers.length;
 
@@ -1480,7 +1490,9 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
           if (statusEl) statusEl.textContent = `✓ محدّث من Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
           if (notifyUser) showToast('تم تحديث البيانات من Supabase.', '☁️');
         }
-      } catch (err) {}
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '⚠️ تعذر الاتصال بـ Supabase الآن.';
+      }
     }
     function copySupabaseSql() {
       const sql = document.getElementById('supabase-sql-snippet')?.textContent || '';
