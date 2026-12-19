@@ -1286,6 +1286,176 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     // -------------------------------------------------------------------------
+    // 7.6. SOUND CHIME, SUPABASE SYNC & JSON BACKUP
+    // -------------------------------------------------------------------------
+    function isSoundEnabled() { return readJSON(KEYS.SOUND_ENABLED, true); }
+    function toggleSoundChime() {
+      const next = !isSoundEnabled();
+      writeJSON(KEYS.SOUND_ENABLED, next);
+      updateSoundButtonUI();
+      if (next) playChimeTone();
+    }
+    function updateSoundButtonUI() {
+      const btn = document.getElementById('btn-sound-toggle');
+      if (btn) btn.textContent = isSoundEnabled() ? '🔔 الصوت: مفعّل' : '🔕 الصوت: صامت';
+    }
+    function playChimeTone() {
+      if (!isSoundEnabled()) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.36);
+      } catch (e) {}
+    }
+
+    function getSupabaseConfig() { return readJSON(KEYS.SUPABASE_CFG, null); }
+    function saveSupabaseConfig() {
+      const url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
+      const key = (document.getElementById('sb-key-input')?.value || '').trim();
+      if (!url || !key) {
+        showToast('أدخل Supabase URL و Anon Key أولاً.', '⚠️');
+        return;
+      }
+      writeJSON(KEYS.SUPABASE_CFG, { url, key });
+      updateStorageBadges();
+      showToast('تم حفظ إعدادات الربط السحابي.', '☁️');
+      syncWithSupabase(true);
+    }
+    function clearSupabaseConfig() {
+      try { localStorage.removeItem(KEYS.SUPABASE_CFG); } catch (e) {}
+      const u = document.getElementById('sb-url-input');
+      const k = document.getElementById('sb-key-input');
+      if (u) u.value = '';
+      if (k) k.value = '';
+      updateStorageBadges();
+      showToast('تم الفصل والعودة للتخزين المحلي.', '💻');
+    }
+    async function pushSupabaseSnapshot() {
+      const cfg = getSupabaseConfig();
+      if (!cfg || !cfg.url || !cfg.key) return;
+      const statusEl = document.getElementById('sb-sync-status');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            id: 'jostory_main',
+            payload: {
+              customers: getCustomers(),
+              requests: getRequests(),
+              feedbacks: getFeedbacks(),
+              activity: getActivity(),
+              updatedAt: new Date().toISOString()
+            }
+          }])
+        });
+        if (res.ok && statusEl) statusEl.textContent = `✓ تمت المزامنة (${new Date().toLocaleTimeString('ar-EG')})`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'تعذر الاتصال بالسحابة حالياً، البيانات محفوظة محلياً.';
+      }
+    }
+    async function syncWithSupabase(notifyUser = false) {
+      const cfg = getSupabaseConfig();
+      if (!cfg || !cfg.url || !cfg.key) {
+        if (notifyUser) showToast('أدخل بيانات Supabase أولاً.', '⚠️');
+        return;
+      }
+      const statusEl = document.getElementById('sb-sync-status');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload`, {
+          headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
+          const p = rows[0].payload;
+          if (Array.isArray(p.customers)) writeJSON(KEYS.CUSTOMERS, p.customers);
+          if (Array.isArray(p.requests)) writeJSON(KEYS.REQUESTS, p.requests);
+          if (Array.isArray(p.feedbacks)) writeJSON(KEYS.FEEDBACK, p.feedbacks);
+          if (Array.isArray(p.activity)) writeJSON(KEYS.ACTIVITY, p.activity);
+          handleExternalDataChange();
+          if (statusEl) statusEl.textContent = `✓ محدّث من Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
+          if (notifyUser) showToast('تم تحديث البيانات من Supabase.', '☁️');
+        }
+      } catch (err) {}
+    }
+    function copySupabaseSql() {
+      const sql = document.getElementById('supabase-sql-snippet')?.textContent || '';
+      const ta = document.createElement('textarea');
+      ta.value = sql;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('تم نسخ كود SQL.', '📋');
+    }
+    function updateStorageBadges() {
+      const cfg = getSupabaseConfig();
+      const connected = Boolean(cfg && cfg.url && cfg.key);
+      const pill = document.getElementById('storage-mode-pill');
+      const badge = document.getElementById('db-status-badge');
+      if (pill) pill.textContent = connected ? 'متصل بـ Supabase' : 'تخزين محلي';
+      if (badge) badge.textContent = connected ? 'Supabase مفعّل' : 'تخزين محلي فقط';
+    }
+    function exportJsonBackup() {
+      const payload = {
+        cafe: 'JO STORY CAFE',
+        exportedAt: new Date().toISOString(),
+        customers: getCustomers(),
+        requests: getRequests(),
+        feedbacks: getFeedbacks(),
+        activity: getActivity()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jostory-cafe-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير النسخة الاحتياطية JSON.', '⬇️');
+    }
+    function handleJsonImport(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.customers)) writeJSON(KEYS.CUSTOMERS, parsed.customers);
+          if (Array.isArray(parsed.requests)) writeJSON(KEYS.REQUESTS, parsed.requests);
+          if (Array.isArray(parsed.feedbacks)) writeJSON(KEYS.FEEDBACK, parsed.feedbacks);
+          if (Array.isArray(parsed.activity)) writeJSON(KEYS.ACTIVITY, parsed.activity);
+          broadcastUpdate();
+          renderAdminDashboard();
+          showToast('تم استيراد البيانات بنجاح.', '⬆️');
+        } catch (err) {
+          showToast('ملف JSON غير صالح.', '⚠️');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // -------------------------------------------------------------------------
     // 8. QR STAND (Uses api.qrserver.com/v1/create-qr-code/)
     // -------------------------------------------------------------------------
     function getCustomerScanUrl() {
