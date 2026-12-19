@@ -1322,12 +1322,18 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
 
     function getSupabaseConfig() { return readJSON(KEYS.SUPABASE_CFG, null); }
     function saveSupabaseConfig() {
-      const url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
+      const rawUrl = (document.getElementById('sb-url-input')?.value || '').trim();
+      // Remove accidental /rest/v1 or trailing slashes so Supabase REST requests always hit the right endpoint
+      const url = rawUrl
+        .replace(/\/rest\/v1\/?.*$/i, '')
+        .replace(/\/+$/, '');
       const key = (document.getElementById('sb-key-input')?.value || '').trim();
       if (!url || !key) {
         showToast('أدخل Supabase URL و Anon Key أولاً.', '⚠️');
         return;
       }
+      const urlInput = document.getElementById('sb-url-input');
+      if (urlInput) urlInput.value = url;
       writeJSON(KEYS.SUPABASE_CFG, { url, key });
       updateStorageBadges();
       showToast('تم حفظ إعدادات الربط السحابي.', '☁️');
