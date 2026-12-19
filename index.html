@@ -1469,8 +1469,22 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       let customBase = '';
       try { customBase = (localStorage.getItem(KEYS.BASE_URL) || '').trim(); } catch (e) {}
       const autoBase = window.location.href.split('?')[0].split('#')[0];
-      const base = (customBase || autoBase).replace(/\/+$/, '');
-      return `${base}?mode=customer`;
+      // Ignore invalid or Supabase URLs accidentally saved in BASE_URL
+      let raw = (customBase && !customBase.includes('supabase.co')) ? customBase : autoBase;
+      try {
+        const u = new URL(raw);
+        u.hash = '';
+        u.search = '';
+        // Ensure trailing slash on directory paths so GitHub Pages doesn't redirect and drop ?mode=customer
+        if (!u.pathname.endsWith('/') && !u.pathname.endsWith('.html')) {
+          u.pathname += '/';
+        }
+        u.searchParams.set('mode', 'customer');
+        return u.toString();
+      } catch (e) {
+        const clean = autoBase.replace(/\?.*$/, '').replace(/#.*$/, '');
+        return `${clean}?mode=customer`;
+      }
     }
     function handleBaseUrlChange(val) {
       try { localStorage.setItem(KEYS.BASE_URL, val.trim()); } catch (e) {}
