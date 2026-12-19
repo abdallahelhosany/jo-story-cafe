@@ -145,11 +145,6 @@
           فتح لوحة التحكم
         </button>
       </form>
-
-      <div id="default-pin-hint" class="bg-[#1a120b] border border-[#44301f] rounded-2xl px-4 py-2.5 text-xs text-stone-300 leading-relaxed">
-        رمز الكاشير الافتراضي: <span class="font-mono font-black text-[#d4af37]">1234</span> • رمز المالك الافتراضي: <span class="font-mono font-black text-emerald-400">9999</span><br/>
-        (يمكن للمالك تغيير الرمزين من الإعدادات).
-      </div>
     </div>
   </section>
 
@@ -1164,8 +1159,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       }
       try { localStorage.setItem(KEYS.OWNER_PIN, nextPin); } catch (err) {}
       document.getElementById('new-owner-pin-input').value = '';
-      const hint = document.getElementById('default-pin-hint');
-      if (hint) hint.classList.add('hidden');
       logActivity('🔑 تغيير رمز دخول المالك السري');
       showToast('تم تحديث رمز دخول المالك السري.', '🔑');
     }
@@ -1179,8 +1172,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       }
       try { localStorage.setItem(KEYS.ADMIN_PIN, nextPin); } catch (err) {}
       document.getElementById('new-cashier-pin-input').value = '';
-      const hint = document.getElementById('default-pin-hint');
-      if (hint) hint.classList.add('hidden');
       logActivity('🔑 تغيير رمز دخول الكاشير');
       showToast('تم تحديث رمز دخول الكاشير.', '🔑');
     }
@@ -1913,10 +1904,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       } else {
         document.getElementById('customer-locked-shell').remove();
         selectLoginRole('cashier');
-        if (getStoredCashierPin() !== '1234' || getStoredOwnerPin() !== '9999') {
-          const hint = document.getElementById('default-pin-hint');
-          if (hint) hint.classList.add('hidden');
-        }
         if (isAdminUnlocked()) bootAdminMode();
         else document.getElementById('admin-pin-screen').classList.remove('hidden');
       }
