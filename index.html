@@ -986,7 +986,8 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       BASE_URL: 'jostory_v8_base_url',
       CUSTOM_LOGO: 'jostory_v8_custom_logo',
       SUPABASE_CFG: 'jostory_v8_supabase_cfg',
-      SOUND_ENABLED: 'jostory_v8_sound'
+      SOUND_ENABLED: 'jostory_v8_sound',
+      DELETED: 'jostory_v8_deleted'
     };
 
     let selectedLoginRole = 'cashier';
@@ -1243,6 +1244,21 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
 
     function getActivity() { return readJSON(KEYS.ACTIVITY, []); }
 
+    // Tombstones: ids of deleted customers, so the merge never brings them back
+    function getDeletedIds() { return readJSON(KEYS.DELETED, []); }
+    function markCustomerDeleted(id) {
+      const list = getDeletedIds();
+      if (!list.includes(id)) list.push(id);
+      writeJSON(KEYS.DELETED, list.slice(-500));
+    }
+    function mergeDeletedIds(remote) {
+      const set = new Set(getDeletedIds());
+      (Array.isArray(remote) ? remote : []).forEach(id => { if (id) set.add(id); });
+      const arr = Array.from(set).slice(-500);
+      writeJSON(KEYS.DELETED, arr);
+      return new Set(arr);
+    }
+
     /**
      * Merges two arrays by `id` (or `phone` for customers) without losing records
      * created on either the cashier device or a guest's mobile phone.
@@ -1432,6 +1448,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
               requests: getRequests(),
               feedbacks: getFeedbacks(),
               activity: getActivity(),
+              deleted: getDeletedIds(),
               updatedAt: new Date().toISOString()
             }
           }])
@@ -1486,9 +1503,15 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
             ? mergeArraysById(getActivity(), p.activity, 'id').slice(0, 60)
             : getActivity();
 
-          writeJSON(KEYS.CUSTOMERS, mergedCustomers);
-          writeJSON(KEYS.REQUESTS, mergedRequests);
-          writeJSON(KEYS.FEEDBACK, mergedFeedbacks);
+          const deletedSet = mergeDeletedIds(p.deleted);
+          const mergedCustomersF = mergedCustomers.filter(c => !deletedSet.has(c.id));
+          const mergedRequestsF = mergedRequests.filter(r => !deletedSet.has(r.customerId));
+          const mergedFeedbacksF = mergedFeedbacks.filter(f => !deletedSet.has(f.customerId));
+          mergedCustomers.length = 0; mergedCustomersF.forEach(x => mergedCustomers.push(x));
+
+          writeJSON(KEYS.CUSTOMERS, mergedCustomersF);
+          writeJSON(KEYS.REQUESTS, mergedRequestsF);
+          writeJSON(KEYS.FEEDBACK, mergedFeedbacksF);
           writeJSON(KEYS.ACTIVITY, mergedActivity);
 
           const customerKey = (c) => String(c?.phone || c?.id || '');
@@ -1757,6 +1780,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       const customers = getCustomers();
       const target = customers.find(x => x.id === customerId);
       if (!target) return;
+      markCustomerDeleted(customerId);
       saveCustomers(customers.filter(x => x.id !== customerId));
       saveRequests(getRequests().filter(r => r.customerId !== customerId && r.phone !== target.phone));
       logActivity(`🗑️ حذف العميل: ${target.name}`);
@@ -1877,7 +1901,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     // -------------------------------------------------------------------------
     // WIN-BACK: customers who stopped stamping
     // -------------------------------------------------------------------------
-    const INACTIVE_DAYS = 10;
+    const INACTIVE_DAYS = 14;
 
     function daysSinceLastVisit(c) {
       const t = c.lastVisitAt || c.createdAt || 0;
