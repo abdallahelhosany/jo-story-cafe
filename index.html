@@ -590,6 +590,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         </section>
 
         <section id="customer-card-box" class="hidden space-y-4">
+          <div id="card-winback-banner" class="hidden bg-[#2f2115] border border-[#d4af37] rounded-2xl px-4 py-3 text-sm font-extrabold text-[#f0cf65] leading-relaxed"></div>
           <div class="bg-gradient-to-br from-[#2f2115] via-[#241910] to-[#1a120b] border-2 border-[#d4af37] rounded-3xl p-5 shadow-2xl space-y-4">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-3">
@@ -1728,7 +1729,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       const next = Math.max(0, Math.min(10, (c.stamps || 0) + delta));
       if (next === c.stamps) return;
       c.stamps = next;
-      if (delta > 0) c.totalVisits = (c.totalVisits || 0) + 1;
+      if (delta > 0) { c.totalVisits = (c.totalVisits || 0) + 1; c.lastVisitAt = Date.now(); }
       saveCustomers(customers);
       logActivity(`${delta > 0 ? '➕' : '➖'} تعديل يدوي لـ ${c.name}: الأختام الآن ${c.stamps}/10`);
       renderAdminDashboard();
@@ -1873,6 +1874,47 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       `).join('');
     }
 
+    // -------------------------------------------------------------------------
+    // WIN-BACK: customers who stopped stamping
+    // -------------------------------------------------------------------------
+    const INACTIVE_DAYS = 14;
+
+    function daysSinceLastVisit(c) {
+      const t = c.lastVisitAt || c.createdAt || 0;
+      if (!t) return 0;
+      return Math.floor((Date.now() - t) / 86400000);
+    }
+    function isInactiveCustomer(c) {
+      return daysSinceLastVisit(c) >= INACTIVE_DAYS;
+    }
+    function remainingStampsText(c) {
+      const left = Math.max(0, 10 - (c.stamps || 0));
+      if (left === 0) return 'كارتك مكتمل وهديتك مستنياك';
+      if (left === 1) return 'فاضلك ختم واحد وتخلص';
+      if (left === 2) return 'فاضلك ختمين وتخلص';
+      return `فاضلك ${left} أختام وتخلص`;
+    }
+    function buildWinbackMessage(c) {
+      return `أهلاً يا فندم ${c.name} ☕\nوحشتنا في JO STORY CAFE!\n${remainingStampsText(c)} وتاخد مشروبك الهدية 🎁\nقهوتك مستنية حضرتك، نورنا في أي وقت.`;
+    }
+    function toWhatsappNumber(phone) {
+      let n = String(phone || '').replace(/[^\d]/g, '');
+      if (n.startsWith('00')) n = n.slice(2);
+      else if (n.startsWith('0')) n = '20' + n.slice(1); // Egyptian local format 01xxxxxxxxx
+      return n;
+    }
+    function sendWinbackWhatsapp(customerId) {
+      const customers = getCustomers();
+      const c = customers.find(x => x.id === customerId);
+      if (!c) return;
+      const url = `https://wa.me/${toWhatsappNumber(c.phone)}?text=${encodeURIComponent(buildWinbackMessage(c))}`;
+      window.open(url, '_blank', 'noopener');
+      c.lastWinbackAt = Date.now();
+      saveCustomers(customers);
+      logActivity(`📲 فتح رسالة واتساب لـ ${c.name} (غايب ${daysSinceLastVisit(c)} يوم)`);
+      renderCashierCustomers();
+    }
+
     function renderCashierCustomers() {
       const container = document.getElementById('cashier-customers-list');
       if (!container) return;
@@ -1899,9 +1941,12 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
               <div class="flex items-center gap-3 flex-wrap text-xs font-extrabold">
                 <span class="${ready ? 'text-emerald-300' : 'text-[#d4af37]'}">الأختام: ${c.stamps} / 10</span>
                 <span class="text-stone-400">هدايا: ${c.redeemedCount || 0}</span>
+                ${isInactiveCustomer(c) ? `<span class="px-2 py-0.5 rounded-full bg-amber-900/50 text-amber-300 border border-amber-700/50">⏰ غايب ${daysSinceLastVisit(c)} يوم</span>` : ''}
               </div>
+              ${c.lastWinbackAt ? `<div class="text-[10px] text-stone-500 font-bold">آخر رسالة: منذ ${Math.floor((Date.now() - c.lastWinbackAt) / 86400000)} يوم</div>` : ''}
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
+              ${isInactiveCustomer(c) ? `<button onclick="sendWinbackWhatsapp('${c.id}')" class="px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-black">📲 ابعت واتساب</button>` : ''}
               <button onclick="adminAdjustStamp('${c.id}', 1)" class="px-2.5 py-1.5 rounded-xl bg-[#2f2115] hover:bg-[#44301f] text-xs font-black text-[#d4af37] border border-[#44301f]">+1</button>
               ${isOwnerSession() ? `<button onclick="adminAdjustStamp('${c.id}', -1)" class="px-2.5 py-1.5 rounded-xl bg-[#2f2115] hover:bg-[#44301f] text-xs font-bold text-stone-300 border border-[#44301f]">-1</button>` : ''}
               ${ready ? `<button onclick="adminRedeemAndReset('${c.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#1a120b] text-xs font-black">🎁 صرف</button>` : ''}
@@ -2113,6 +2158,15 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       regBox.classList.add('hidden');
       cardBox.classList.remove('hidden');
 
+      const winbackBanner = document.getElementById('card-winback-banner');
+      if (winbackBanner) {
+        if (isInactiveCustomer(customer)) {
+          winbackBanner.textContent = `☕ وحشتنا يا ${customer.name}! ${remainingStampsText(customer)} وتاخد مشروبك الهدية 🎁`;
+          winbackBanner.classList.remove('hidden');
+        } else {
+          winbackBanner.classList.add('hidden');
+        }
+      }
       document.getElementById('card-cust-name').textContent = customer.name;
       document.getElementById('card-cust-phone').textContent = customer.phone;
       document.getElementById('card-cust-redeemed').textContent = customer.redeemedCount || 0;
