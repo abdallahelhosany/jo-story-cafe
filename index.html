@@ -1457,7 +1457,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       const statusEl = document.getElementById('sb-sync-status');
       const pill = document.getElementById('storage-mode-pill');
       try {
-        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload&_=${Date.now()}`, {
+        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload`, {
           cache: 'no-store',
           headers: sbHeaders(cfg)
         });
