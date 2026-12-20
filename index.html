@@ -1901,7 +1901,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     // -------------------------------------------------------------------------
     // WIN-BACK: customers who stopped stamping
     // -------------------------------------------------------------------------
-    const INACTIVE_DAYS = 10;
+    const INACTIVE_DAYS = 0;
 
     function daysSinceLastVisit(c) {
       const t = c.lastVisitAt || c.createdAt || 0;
