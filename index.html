@@ -1359,6 +1359,12 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
         osc.stop(ctx.currentTime + 0.36);
       } catch (e) {}
     }
+    function sbHeaders(cfg, extra) {
+      const h = Object.assign({ 'apikey': cfg.key }, extra || {});
+      // New-style keys (sb_publishable_...) are not JWTs: send them as apikey only
+      if (!String(cfg.key).startsWith('sb_')) h['Authorization'] = 'Bearer ' + cfg.key;
+      return h;
+    }
     function getSupabaseConfig() {
       const saved = readJSON(KEYS.SUPABASE_CFG, null);
       if (saved && saved.url && saved.key) return saved;
@@ -1391,20 +1397,33 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       updateStorageBadges();
       showToast('تم الفصل والعودة للتخزين المحلي.', '💻');
     }
+    let pushRunning = false;
+    let pushQueued = false;
     async function pushSupabaseSnapshot() {
+      // One push at a time; extra requests are collapsed into a single follow-up push
+      if (pushRunning) { pushQueued = true; return; }
+      pushRunning = true;
+      try {
+        do {
+          pushQueued = false;
+          await doPushSupabaseSnapshot();
+        } while (pushQueued);
+      } finally { pushRunning = false; }
+    }
+    async function doPushSupabaseSnapshot() {
       const cfg = getSupabaseConfig();
       if (!cfg || !cfg.url || !cfg.key) return;
+      // Pull + merge first so we never overwrite what the other device saved
+      await syncWithSupabase(false);
       const statusEl = document.getElementById('sb-sync-status');
       const pill = document.getElementById('storage-mode-pill');
       try {
         const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?on_conflict=id`, {
           method: 'POST',
-          headers: {
+          headers: sbHeaders(cfg, {
             'Content-Type': 'application/json',
-            'apikey': cfg.key,
-            'Authorization': `Bearer ${cfg.key}`,
             'Prefer': 'resolution=merge-duplicates,return=minimal'
-          },
+          }),
           body: JSON.stringify([{
             id: 'jostory_main',
             payload: {
@@ -1440,7 +1459,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       try {
         const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload&_=${Date.now()}`, {
           cache: 'no-store',
-          headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
+          headers: sbHeaders(cfg)
         });
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
@@ -1507,72 +1526,6 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       } catch (err) {
         if (statusEl) statusEl.textContent = '⚠️ تعذر الاتصال بـ Supabase الآن.';
         if (pill) pill.textContent = '⚠️ أوفلاين';
-      }
-    }
-    async function syncWithSupabase(notifyUser = false) {
-      const cfg = getSupabaseConfig();
-      if (!cfg || !cfg.url || !cfg.key) {
-        if (notifyUser) showToast('أدخل بيانات Supabase أولاً.', '⚠️');
-        return;
-      }
-      const statusEl = document.getElementById('sb-sync-status');
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/loyalty_state?id=eq.jostory_main&select=payload&_=${Date.now()}`, {
-          cache: 'no-store',
-          headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
-        });
-        if (!res.ok) {
-          if (statusEl) statusEl.textContent = `⚠️ فشل السحب (${res.status}) — تأكد من جدول loyalty_state والمفتاح`;
-          return;
-        }
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
-          const p = rows[0].payload;
-          const prevCustomers = getCustomers();
-
-          const mergedCustomers = Array.isArray(p.customers)
-            ? mergeArraysById(prevCustomers, p.customers, 'id').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-            : prevCustomers;
-          const mergedRequests = Array.isArray(p.requests)
-            ? mergeArraysById(getRequests(), p.requests, 'id').sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0))
-            : getRequests();
-          const mergedFeedbacks = Array.isArray(p.feedbacks)
-            ? mergeArraysById(getFeedbacks(), p.feedbacks, 'id').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-            : getFeedbacks();
-          const mergedActivity = Array.isArray(p.activity)
-            ? mergeArraysById(getActivity(), p.activity, 'id').slice(0, 60)
-            : getActivity();
-
-          writeJSON(KEYS.CUSTOMERS, mergedCustomers);
-          writeJSON(KEYS.REQUESTS, mergedRequests);
-          writeJSON(KEYS.FEEDBACK, mergedFeedbacks);
-          writeJSON(KEYS.ACTIVITY, mergedActivity);
-
-          if (seenCustomerIds === null) {
-            seenCustomerIds = new Set(mergedCustomers.map(c => c.id || c.phone));
-          } else if (!isCustomerRoute()) {
-            const newlyArrived = mergedCustomers.filter(c => !seenCustomerIds.has(c.id || c.phone));
-            if (newlyArrived.length > 0) {
-              const newest = newlyArrived[0];
-              const banner = document.getElementById('live-guest-entry-banner');
-              const bannerText = document.getElementById('live-guest-entry-text');
-              if (banner && bannerText && newest) {
-                bannerText.textContent = `🟢 دخل الآن من الموبايل: ${newest.name} (${newest.phone})`;
-                banner.classList.remove('hidden');
-              }
-              playChimeTone();
-              showToast(`عميل جديد فتح الكارت من الموبايل: ${newest.name}`, '🟢');
-            }
-            mergedCustomers.forEach(c => seenCustomerIds.add(c.id || c.phone));
-          }
-          lastKnownCustomerCount = mergedCustomers.length;
-
-          handleExternalDataChange();
-          if (statusEl) statusEl.textContent = `✓ محدّث من Supabase (${new Date().toLocaleTimeString('ar-EG')})`;
-          if (notifyUser) showToast('تم تحديث البيانات من Supabase.', '☁️');
-        }
-      } catch (err) {
-        if (statusEl) statusEl.textContent = '⚠️ تعذر الاتصال بـ Supabase الآن.';
       }
     }
     function copySupabaseSql() {
