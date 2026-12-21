@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JO STORY CAFE</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+body{margin:0;background:#1a120b;color:#fdf6e3;font-family:system-ui,sans-serif;padding:16px}
+main{max-width:480px;margin:auto}h1{color:#d4af37;text-align:center;font-size:22px}
+.box{background:#241910;border:1px solid #44301f;border-radius:16px;padding:14px;margin:10px 0}
+input,button{box-sizing:border-box;font:inherit;border-radius:10px;padding:11px;margin:5px 0}
+input{width:100%;background:#1a120b;color:#fff;border:1px solid #44301f}
+button{background:#d4af37;color:#1a120b;border:0;font-weight:700;cursor:pointer}
+button.alt{background:#44301f;color:#fdf6e3}
+#msg{text-align:center;color:#f0cf65;min-height:24px}
+</style>
+</head>
+<body>
+<main><h1>JO STORY CAFE ☕</h1><div id="msg"></div><div id="app">جاري التحميل…</div></main>
+<script>
+const URL_ = 'https://faoyijogqeqsoambvjuw.supabase.co';
+const KEY = 'sb_publishable_98ueDC2oUK81xbrqK9Y2yw_oSpu0prF';
+const isCustomer = new URLSearchParams(location.search).get('mode') === 'customer';
+const app = document.getElementById('app');
+const db = window.supabase && window.supabase.createClient(URL_, KEY,
+  { auth: { storageKey: isCustomer ? 'jo_customer' : 'jo_staff' } });
+let timer;
+
+// textContent only: names typed by customers can never run as code
+function el(tag, text, parent, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function say(t) { document.getElementById('msg').textContent = t; }
+function input(parent, placeholder, type) {
+  const i = el('input', '', parent);
+  i.placeholder = placeholder; i.type = type || 'text';
+  return i;
+}
+function button(parent, label, action, cls) {
+  const b = el('button', label, parent, cls);
+  b.onclick = async () => {
+    b.disabled = true; say('');
+    try { await action(); } catch (e) { say('⚠️ ' + e.message); }
+    b.disabled = false;
+  };
+  return b;
+}
+async function ok(query) {
+  const { data, error } = await query;
+  if (error) throw error;
+  return data;
+}
+async function userId() {
+  const { data } = await db.auth.getSession();
+  return data.session && data.session.user.id;
+}
+
+// ---------- customer ----------
+async function customerView() {
+  const uid = await userId();
+  const me = uid && await ok(db.from('customers').select('*').eq('id', uid).maybeSingle());
+  if (!me) return registerView();
+  const pending = await ok(db.from('requests').select('id').eq('customer_id', uid).eq('status', 'pending'));
+  app.replaceChildren();
+  const box = el('div', '', app, 'box');
+  el('h2', me.name, box);
+  el('p', 'أختامك: ' + me.stamps + ' / 10', box);
+  el('p', '☕'.repeat(me.stamps) + '○'.repeat(10 - me.stamps), box);
+  if (pending.length) el('p', '⏳ طلبك في انتظار الموافقة', box);
+  else button(box, me.stamps >= 10 ? '🎁 اطلب هديتك' : '✋ طلب ختم زيارة', async () => {
+    await ok(db.from('requests').insert({ customer_id: uid, type: me.stamps >= 10 ? 'redeem' : 'stamp' }));
+    await refresh();
+  });
+}
+function registerView() {
+  clearInterval(timer);
+  app.replaceChildren();
+  const box = el('div', '', app, 'box');
+  const name = input(box, 'الاسم');
+  const phone = input(box, 'رقم الموبايل', 'tel');
+  button(box, 'سجّل كارتي', async () => {
+    const n = name.value.trim(), p = phone.value.replace(/[\s-]/g, '');
+    if (!n || !/^\+?[0-9]{6,15}$/.test(p)) return say('اكتب الاسم ورقم صحيح بالأرقام الإنجليزية');
+    if (!await userId()) await ok(db.auth.signInAnonymously());
+    const { error } = await db.from('customers').insert({ id: await userId(), name: n, phone: p });
+    if (error) return say(error.code === '23505' ? 'الرقم متسجل قبل كده، كلّم الكاشير' : error.message);
+    start();
+  });
+}
+
+// ---------- staff ----------
+function loginView() {
+  clearInterval(timer);
+  app.replaceChildren();
+  const box = el('div', '', app, 'box');
+  const email = input(box, 'الإيميل', 'email');
+  const pass = input(box, 'الباسورد', 'password');
+  button(box, 'دخول', async () => {
+    await ok(db.auth.signInWithPassword({ email: email.value.trim(), password: pass.value }));
+    start();
+  });
+}
+async function staffView() {
+  const uid = await userId();
+  if (!uid) return loginView();
+  const staff = await ok(db.from('staff').select('role').maybeSingle());
+  if (!staff) { await db.auth.signOut(); loginView(); return say('الحساب ده مالوش صلاحية'); }
+  const requests = await ok(db.from('requests').select('id,type,customers(name,phone,stamps)').eq('status', 'pending').order('id'));
+  const customers = await ok(db.from('customers').select('id,name,phone,stamps').order('created_at', { ascending: false }));
+  app.replaceChildren();
+  el('p', staff.role === 'owner' ? '📱 المالك' : '🖥️ الكاشير', app);
+  el('h3', 'الطلبات (' + requests.length + ')', app);
+  requests.forEach(r => {
+    const box = el('div', '', app, 'box');
+    const c = r.customers;
+    el('p', c.name + ' · ' + c.phone + ' · ' + c.stamps + '/10 · ' + (r.type === 'redeem' ? 'هدية' : 'ختم'), box);
+    const answer = approve => async () => {
+      await ok(db.rpc('handle_request', { req: r.id, approve }));
+      await refresh();
+    };
+    button(box, 'موافقة', answer(true));
+    button(box, 'رفض', answer(false), 'alt');
+  });
+  el('h3', 'العملاء (' + customers.length + ')', app);
+  customers.forEach(c => {
+    const box = el('div', '', app, 'box');
+    el('p', c.name + ' · ' + c.phone + ' · ' + c.stamps + '/10', box);
+    button(box, '+1 ختم', async () => { await ok(db.rpc('adjust_stamp', { cid: c.id, delta: 1 })); await refresh(); });
+  });
+  button(app, 'خروج', async () => { await db.auth.signOut(); loginView(); }, 'alt');
+}
+
+// ---------- boot ----------
+async function refresh() {
+  try { await (isCustomer ? customerView() : staffView()); }
+  catch (e) { say('⚠️ ' + e.message); }
+}
+async function start() {
+  clearInterval(timer);
+  if (!db) return say('⚠️ مكتبة Supabase ما اتحملتش، اتأكد من النت');
+  // set the timer first so the login/register views can cancel it
+  timer = setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+  await refresh();
+}
+start();
+</script>
+</body>
+</html>
