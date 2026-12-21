@@ -435,6 +435,20 @@
             </div>
           </div>
 
+          <div class="owner-only bg-[#241910] border border-[#44301f] rounded-3xl p-5 shadow-lg space-y-3">
+            <h2 class="text-base font-black text-white">🧾 مكونات الأصناف (للمالك فقط)</h2>
+            <p class="text-xs text-stone-400 font-bold leading-relaxed">اختار الصنف واكتب مكوناته، وهتظهر للعميل لما يدوس على الصنف في المنيو. ممكن تعدّل المكونات المبدئية أو تمسحها.</p>
+            <select id="recipe-cat-select" onchange="onRecipeCatChange()" class="w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3 py-2.5 text-sm font-bold text-white"></select>
+            <select id="recipe-item-select" onchange="onRecipeItemChange()" class="w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3 py-2.5 text-sm font-bold text-white"></select>
+            <div id="recipe-state" class="text-[11px] font-black text-[#d4af37]"></div>
+            <textarea id="recipe-text-input" rows="3" placeholder="مثال: إسبريسو + لبن + لبن مكثف محلّى" class="w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3 py-2.5 text-sm font-bold text-white"></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="saveOwnerRecipe()" class="flex-1 py-2.5 rounded-xl bg-[#d4af37] text-[#1a120b] text-sm font-black">حفظ</button>
+              <button onclick="resetOwnerRecipe()" class="py-2.5 px-3 rounded-xl bg-[#2f2115] border border-[#44301f] text-stone-200 text-xs font-bold">رجوع للمبدئي</button>
+              <button onclick="removeOwnerRecipe()" class="py-2.5 px-3 rounded-xl bg-red-950/50 border border-red-900/50 text-red-300 text-xs font-bold">إخفاء</button>
+            </div>
+          </div>
+
           <div class="bg-[#241910] border border-[#44301f] rounded-3xl p-5 shadow-lg space-y-3">
             <h2 class="text-base font-black text-white">🔑 تغيير رموز الدخول (المالك والكاشير)</h2>
             <form onsubmit="handleChangeOwnerPin(event)" class="space-y-2.5 pb-3 border-b border-[#44301f]">
@@ -939,8 +953,8 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
             </h3>
             <div class="divide-y divide-[#44301f]/60">
               ${matched.map(item => `
-                <div class="flex items-center justify-between py-2.5 gap-3">
-                  <span class="text-xs sm:text-sm font-bold text-[#fdf6e3]">${item.name}</span>
+                <div onclick="openRecipe('${cat.id}', ${cat.items.indexOf(item)})" class="flex items-center justify-between py-2.5 gap-3 cursor-pointer hover:bg-[#2f2115] rounded-xl px-1 transition">
+                  <span class="text-xs sm:text-sm font-bold text-[#fdf6e3]">${item.name} <span class="text-[10px] text-stone-500">ⓘ</span></span>
                   <span class="text-xs sm:text-sm font-black text-[#f0cf65] bg-[#1a120b] border border-[#d4af37]/30 px-2.5 py-1 rounded-xl shrink-0" dir="ltr">
                     ${item.price} <span class="text-[10px] font-bold text-stone-400">EGP</span>
                   </span>
@@ -987,7 +1001,8 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
       CUSTOM_LOGO: 'jostory_v8_custom_logo',
       SUPABASE_CFG: 'jostory_v8_supabase_cfg',
       SOUND_ENABLED: 'jostory_v8_sound',
-      DELETED: 'jostory_v8_deleted'
+      DELETED: 'jostory_v8_deleted',
+      RECIPES: 'jostory_v8_recipes'
     };
 
     let selectedLoginRole = 'cashier';
@@ -1244,6 +1259,169 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
 
     function getActivity() { return readJSON(KEYS.ACTIVITY, []); }
 
+
+    // -------------------------------------------------------------------------
+    // RECIPES: starter ingredients (editable by the owner, synced between devices)
+    // -------------------------------------------------------------------------
+    const BASE_RECIPES = {
+      'قهوة تركي': 'بن تركي مطحون ناعم + ماء، على نار هادئة',
+      'كورتادو': 'إسبريسو + قليل من اللبن الساخن',
+      'قهوة فرنساوي': 'قهوة + لبن أو كريمة',
+      'قهوة بندق': 'قهوة + نكهة بندق',
+      'نيسكافيه بلاك': 'نسكافيه + ماء ساخن',
+      'نيسكافيه حليب': 'نسكافيه + لبن ساخن',
+      'كافيه لاتيه': 'إسبريسو + لبن مبخّر + طبقة رغوة خفيفة',
+      'سبانش لاتيه': 'إسبريسو + لبن + لبن مكثف محلّى',
+      'موكا': 'إسبريسو + شوكولاتة + لبن مبخّر',
+      'ميكاتو': 'إسبريسو + لمسة رغوة لبن',
+      'كابتشينو': 'إسبريسو + لبن مبخّر + رغوة كتير',
+      'فلات وايت': 'إسبريسو دبل + لبن مبخّر ناعم',
+      'امريكان كوفي': 'إسبريسو + ماء ساخن',
+      'اسبريسو سنجل': 'شوت إسبريسو واحد',
+      'اسبريسو دبل': 'شوتين إسبريسو',
+      'براد قهوة عربي': 'قهوة عربية (بن + هيل) في براد',
+      'ايس لاتيه': 'إسبريسو + لبن بارد + ثلج',
+      'ايس امريكا كوفي': 'إسبريسو + ماء بارد + ثلج',
+      'ايس موكا': 'إسبريسو + شوكولاتة + لبن بارد + ثلج',
+      'ايس كابتشينو': 'إسبريسو + لبن بارد + رغوة + ثلج',
+      'ايس سبانش لاتيه': 'إسبريسو + لبن + لبن مكثف محلّى + ثلج',
+      'فرابتشينو': 'إسبريسو + لبن + ثلج مخفوق + كريمة',
+      'فرابتشينو فلفر': 'إسبريسو + لبن + ثلج مخفوق + كريمة + نكهة',
+      'شاي كرك': 'شاي + لبن + بهارات',
+      'شاي بحليب': 'شاي + لبن',
+      'سحلب سادة': 'سحلب + لبن ساخن',
+      'ماتشا لاتيه': 'ماتشا + لبن',
+      'سبانش ماتشا': 'ماتشا + لبن + لبن مكثف محلّى',
+      'افوكادو': 'أفوكادو + لبن + سكر',
+      'افوكادو اسبيرسو': 'أفوكادو + لبن + إسبريسو + سكر',
+      'افوكادو مكسرات': 'أفوكادو + لبن + مكسرات + سكر',
+      'ليمون نعناع': 'ليمون + نعناع + سكر + ثلج'
+    };
+    function defaultRecipeFor(name, catId) {
+      if (BASE_RECIPES[name]) return BASE_RECIPES[name];
+      if (catId === 'fresh-juices') {
+        if (name.endsWith(' حليب')) return name.replace(' حليب', '') + ' + لبن + سكر';
+        return name + ' طبيعي (فاكهة فريش) + سكر حسب الطلب';
+      }
+      if (catId === 'smoothies' && name.startsWith('سموزي ')) return name.replace('سموزي ', '') + ' + ثلج + سكر، مخفوق';
+      if (catId === 'iced-coffee' && name.startsWith('فرابيه ')) return 'مشروب مثلّج مخفوق بنكهة ' + name.replace('فرابيه ', '') + ' + لبن + كريمة';
+      if (catId === 'milkshakes' && name.startsWith('ميلك شيك ')) return 'آيس كريم + لبن + ' + name.replace('ميلك شيك ', '');
+      if (catId === 'yogurt') return name === 'زبادي سادة' ? 'زبادي' : 'زبادي + ' + name.replace('زبادي ', '');
+      return '';
+    }
+    function getRecipes() { return readJSON(KEYS.RECIPES, {}); }
+    // An owner entry {t, at}: t = text, '' = hidden, null = back to the starter text
+    function getRecipeText(name, catId) {
+      const r = getRecipes()[name];
+      if (r && r.t !== null && r.t !== undefined) return r.t;
+      return defaultRecipeFor(name, catId);
+    }
+    function setRecipeEntry(name, text) {
+      const all = getRecipes();
+      all[name] = { t: text, at: Date.now() };
+      writeJSON(KEYS.RECIPES, all);
+      broadcastUpdate();
+      pushSupabaseSnapshot();
+    }
+
+    // Customer popup
+    function closeRecipeModal() {
+      const m = document.getElementById('recipe-modal');
+      if (m) m.remove();
+    }
+    function openRecipe(catId, idx) {
+      const cat = MENU_CATEGORIES.find(c => c.id === catId);
+      const item = cat && cat.items[idx];
+      if (!item) return;
+      const text = getRecipeText(item.name, catId);
+      closeRecipeModal();
+      const wrap = document.createElement('div');
+      wrap.id = 'recipe-modal';
+      wrap.className = 'fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70';
+      wrap.onclick = (e) => { if (e.target === wrap) closeRecipeModal(); };
+      const box = document.createElement('div');
+      box.className = 'w-full max-w-sm bg-[#241910] border-2 border-[#d4af37]/60 rounded-3xl p-5 space-y-3 shadow-2xl text-right';
+      const h = document.createElement('h3');
+      h.className = 'text-base font-black text-[#f0cf65]';
+      h.textContent = item.name;
+      const price = document.createElement('div');
+      price.className = 'text-xs font-bold text-stone-400';
+      price.dir = 'ltr';
+      price.textContent = item.price + ' EGP';
+      const p = document.createElement('p');
+      p.className = 'text-sm font-bold text-[#fdf6e3] leading-relaxed bg-[#1a120b] border border-[#44301f] rounded-2xl p-3';
+      p.textContent = text ? ('🧾 المكونات: ' + text) : 'مكونات الصنف ده لسه ما اتضافتش.';
+      const b = document.createElement('button');
+      b.className = 'w-full py-2.5 rounded-2xl bg-[#d4af37] text-[#1a120b] font-black text-sm';
+      b.textContent = 'تمام';
+      b.onclick = closeRecipeModal;
+      box.append(h, price, p, b);
+      wrap.appendChild(box);
+      document.body.appendChild(wrap);
+    }
+
+    // Owner editor (settings tab)
+    function renderRecipeEditor() {
+      const sel = document.getElementById('recipe-cat-select');
+      if (!sel || sel.options.length > 0) return;
+      MENU_CATEGORIES.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c.id; o.textContent = c.icon + ' ' + c.name;
+        sel.appendChild(o);
+      });
+      onRecipeCatChange();
+    }
+    function onRecipeCatChange(keepIdx) {
+      const cat = MENU_CATEGORIES.find(c => c.id === document.getElementById('recipe-cat-select').value);
+      const isel = document.getElementById('recipe-item-select');
+      if (!cat || !isel) return;
+      const prev = typeof keepIdx === 'number' ? keepIdx : 0;
+      const all = getRecipes();
+      isel.innerHTML = '';
+      cat.items.forEach((it, i) => {
+        const o = document.createElement('option');
+        const edited = all[it.name] && all[it.name].t !== null && all[it.name].t !== undefined;
+        o.value = String(i); o.textContent = (edited ? '✏️ ' : '') + it.name;
+        isel.appendChild(o);
+      });
+      isel.value = String(prev);
+      onRecipeItemChange();
+    }
+    function currentRecipeItem() {
+      const cat = MENU_CATEGORIES.find(c => c.id === document.getElementById('recipe-cat-select').value);
+      const i = parseInt(document.getElementById('recipe-item-select').value, 10) || 0;
+      return cat ? { cat, i, item: cat.items[i] } : null;
+    }
+    function onRecipeItemChange() {
+      const cur = currentRecipeItem();
+      if (!cur || !cur.item) return;
+      document.getElementById('recipe-text-input').value = getRecipeText(cur.item.name, cur.cat.id);
+      const r = getRecipes()[cur.item.name];
+      const edited = r && r.t !== null && r.t !== undefined;
+      document.getElementById('recipe-state').textContent = edited ? (r.t === '' ? 'مخفي عن العملاء' : '✏️ وصفتك إنت') : 'مكونات مبدئية من الموقع';
+    }
+    function saveOwnerRecipe() {
+      const cur = currentRecipeItem();
+      if (!cur || !cur.item) return;
+      setRecipeEntry(cur.item.name, document.getElementById('recipe-text-input').value.trim());
+      onRecipeCatChange(cur.i);
+      showToast('تم حفظ المكونات.', '🧾');
+    }
+    function removeOwnerRecipe() {
+      const cur = currentRecipeItem();
+      if (!cur || !cur.item) return;
+      setRecipeEntry(cur.item.name, '');
+      onRecipeCatChange(cur.i);
+      showToast('تم إخفاء المكونات عن العملاء.', '🗑️');
+    }
+    function resetOwnerRecipe() {
+      const cur = currentRecipeItem();
+      if (!cur || !cur.item) return;
+      setRecipeEntry(cur.item.name, null);
+      onRecipeCatChange(cur.i);
+      showToast('رجعت المكونات المبدئية.', '↩️');
+    }
+
     // Tombstones: ids of deleted customers, so the merge never brings them back
     function getDeletedIds() { return readJSON(KEYS.DELETED, []); }
     function markCustomerDeleted(id) {
@@ -1449,6 +1627,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
               feedbacks: getFeedbacks(),
               activity: getActivity(),
               deleted: getDeletedIds(),
+              recipes: getRecipes(),
               updatedAt: new Date().toISOString()
             }
           }])
@@ -1503,6 +1682,14 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
             ? mergeArraysById(getActivity(), p.activity, 'id').slice(0, 60)
             : getActivity();
 
+          if (p.recipes && typeof p.recipes === 'object') {
+            const lr = getRecipes();
+            Object.keys(p.recipes).forEach(k => {
+              const rr = p.recipes[k];
+              if (rr && (!lr[k] || (rr.at || 0) > (lr[k].at || 0))) lr[k] = rr;
+            });
+            writeJSON(KEYS.RECIPES, lr);
+          }
           const deletedSet = mergeDeletedIds(p.deleted);
           const mergedCustomersF = mergedCustomers.filter(c => !deletedSet.has(c.id));
           const mergedRequestsF = mergedRequests.filter(r => !deletedSet.has(r.customerId));
@@ -1797,6 +1984,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     }
 
     function renderAdminDashboard() {
+      renderRecipeEditor();
       const customers = getCustomers();
       const requests = getRequests();
       const pending = requests.filter(r => r.status === 'pending');
@@ -1901,7 +2089,7 @@ create policy "public_rw" on loyalty_state for all using (true) with check (true
     // -------------------------------------------------------------------------
     // WIN-BACK: customers who stopped stamping
     // -------------------------------------------------------------------------
-    const INACTIVE_DAYS =10;
+    const INACTIVE_DAYS = 14;
 
     function daysSinceLastVisit(c) {
       const t = c.lastVisitAt || c.createdAt || 0;
