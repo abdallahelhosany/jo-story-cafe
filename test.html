@@ -2602,9 +2602,9 @@ async function loadOrders() {
   const changed = JSON.stringify(data) !== JSON.stringify(orderRows);
   orderRows = data;
   const newest = Math.max(0, ...data.filter(o => o.status === 'new').map(o => o.id));
-  if (isStaff() && newest > lastNew) beep();
+  if (isStaff() && newest) beep();
   lastNew = Math.max(lastNew, newest);
-  if (changed) draw();
+  if (changed || !panelOpen) draw();
 }
 setInterval(() => { if (!document.hidden || isStaff()) loadOrders().catch(e => console.warn(e.message)); }, 4000);
 </script>
