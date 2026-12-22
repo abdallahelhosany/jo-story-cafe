@@ -2396,6 +2396,11 @@ setInterval(() => {
 const captchaToken = id => captcha[id] !== undefined ? turnstile.getResponse(captcha[id]) : undefined;
 const captchaReset = id => captcha[id] !== undefined && turnstile.reset(captcha[id]);
 
+// short login names instead of typing the full email
+const STAFF_LOGINS = { 'admin': 'jostoryadmin777@gmail.com', 'ادمن': 'jostoryadmin777@gmail.com',
+  'cashier': 'jostory33@gmail.com', 'كاشير': 'jostory33@gmail.com' };
+const staffEmail = v => { const k = v.trim().toLowerCase(); return STAFF_LOGINS[k] || k; };
+
 // staff actions
 const answer = (id, approve) => act(() => must(db.rpc('handle_request', { req: Number(id), approve })));
 approveRequest = id => answer(id, true);
@@ -2445,7 +2450,7 @@ getStoredOwnerPin = getStoredCashierPin = () => crypto.randomUUID(); // old PINs
 handleAdminPinSubmit = async function (e) {
   e.preventDefault();
   try {
-    await must(db.auth.signInWithPassword({ email: document.getElementById('staff-email').value.trim(),
+    await must(db.auth.signInWithPassword({ email: staffEmail(document.getElementById('staff-email').value),
       password: document.getElementById('admin-pin-input').value,
       options: { captchaToken: captchaToken('admin-pin-input') } })).finally(() => captchaReset('admin-pin-input'));
     const staff = await must(db.from('staff').select('role').maybeSingle());
@@ -2470,8 +2475,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['maxlength', 'inputmode', 'pattern'].forEach(a => pin.removeAttribute(a));
     pin.type = 'password'; pin.placeholder = 'الباسورد';
     const email = document.createElement('input');
-    email.id = 'staff-email'; email.type = 'email'; email.required = true;
-    email.placeholder = 'الإيميل'; email.className = pin.className; email.style.marginBottom = '8px';
+    email.id = 'staff-email'; email.type = 'text'; email.autocomplete = 'username'; email.required = true;
+    email.placeholder = 'اسم الدخول: admin أو cashier'; email.className = pin.className; email.style.marginBottom = '8px';
     pin.before(email);
     document.getElementById('login-pin-label').style.display = 'none';
     // hide the old PIN and Supabase settings cards
