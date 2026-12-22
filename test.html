@@ -2516,12 +2516,20 @@ openRecipe = (catId, idx) => {
   oldOpenRecipe(catId, idx);
   if (!isCustomerRoute()) return;
   const item = MENU_CATEGORIES.find(c => c.id === catId).items[idx];
-  if (isNaN(Number(item.price))) return; // items with two sizes are ordered from the waiter
-  const b = node('button', '➕ أضف للطلب', document.querySelector('#recipe-modal > div'), BTN + ' w-full');
-  b.onclick = () => {
-    cart[item.name] = { price: Number(item.price), qty: Math.min(20, (cart[item.name]?.qty || 0) + 1) };
-    closeRecipeModal(); showToast('اتضاف للطلب', '🛒'); draw();
-  };
+  // "40S-55D" means two sizes: one button for each
+  const two = String(item.price).match(/^(\d+)s-(\d+)d$/i);
+  const options = two
+    ? [[item.name + ' (سنجل)', Number(two[1])], [item.name + ' (دبل)', Number(two[2])]]
+    : [[item.name, Number(item.price)]];
+  options.forEach(([name, price]) => {
+    if (isNaN(price)) return;
+    const label = two ? '➕ ' + name.slice(item.name.length + 1) + ' · ' + price + ' EGP' : '➕ أضف للطلب';
+    const btn = node('button', label, document.querySelector('#recipe-modal > div'), BTN + ' w-full');
+    btn.onclick = () => {
+      cart[name] = { price, qty: Math.min(20, (cart[name]?.qty || 0) + 1) };
+      closeRecipeModal(); showToast('اتضاف للطلب', '🛒'); draw();
+    };
+  });
 };
 
 function draw() {
