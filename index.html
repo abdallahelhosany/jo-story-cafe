@@ -2332,6 +2332,7 @@ alter table loyalty_state enable row level security;
     });
   </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script>
 // SECURE DATA LAYER: replaces the old shared-JSON sync and PIN login
 const db = supabase.createClient('https://faoyijogqeqsoambvjuw.supabase.co',
@@ -2380,6 +2381,21 @@ syncWithSupabase = async function () {
   } catch (e) { console.warn('sync', e.message); }
 };
 
+// CAPTCHA (Cloudflare Turnstile): the widget is drawn once its form is visible
+const captcha = {};
+setInterval(() => {
+  ['cust-reg-name', 'admin-pin-input'].forEach(id => {
+    const form = document.getElementById(id)?.closest('form');
+    if (!window.turnstile || !form || id in captcha || !form.offsetParent) return;
+    const box = document.createElement('div');
+    box.style.margin = '8px 0';
+    form.insertBefore(box, form.querySelector('[type="submit"]')?.closest('form > *') || null);
+    captcha[id] = turnstile.render(box, { sitekey: '0x4AAAAAAG7cg6yWSUzaqstE', theme: 'dark' });
+  });
+}, 500);
+const captchaToken = id => captcha[id] !== undefined ? turnstile.getResponse(captcha[id]) : undefined;
+const captchaReset = id => captcha[id] !== undefined && turnstile.reset(captcha[id]);
+
 // staff actions
 const answer = (id, approve) => act(() => must(db.rpc('handle_request', { req: Number(id), approve })));
 approveRequest = id => answer(id, true);
@@ -2401,7 +2417,10 @@ handleCustomerRegisterSubmit = async function (e) {
   const phone = normalizePhoneNumber(document.getElementById('cust-reg-phone').value);
   if (!name || !/^\+?[0-9]{6,15}$/.test(phone)) return showToast('اكتب الاسم ورقم صحيح.', '⚠️');
   await act(async () => {
-    if (!await uid()) await must(db.auth.signInAnonymously());
+    if (!await uid()) {
+      try { await must(db.auth.signInAnonymously({ options: { captchaToken: captchaToken('cust-reg-name') } })); }
+      finally { captchaReset('cust-reg-name'); }
+    }
     await must(db.from('customers').insert({ id: await uid(), name, phone }));
   });
 };
@@ -2427,7 +2446,8 @@ handleAdminPinSubmit = async function (e) {
   e.preventDefault();
   try {
     await must(db.auth.signInWithPassword({ email: document.getElementById('staff-email').value.trim(),
-      password: document.getElementById('admin-pin-input').value }));
+      password: document.getElementById('admin-pin-input').value,
+      options: { captchaToken: captchaToken('admin-pin-input') } })).finally(() => captchaReset('admin-pin-input'));
     const staff = await must(db.from('staff').select('role').maybeSingle());
     if (!staff) { await db.auth.signOut(); return showToast('الحساب مالوش صلاحية.', '❌'); }
     sessionStorage.setItem(KEYS.ADMIN_UNLOCKED, '1');
