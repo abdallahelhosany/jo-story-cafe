@@ -2351,13 +2351,17 @@ const act = async work => {
 };
 
 pushSupabaseSnapshot = async function () {};
+const dataSnapshot = () => [KEYS.CUSTOMERS, KEYS.REQUESTS, KEYS.FEEDBACK, KEYS.RECIPES, KEYS.ACTIVE_CUST_ID]
+  .map(k => localStorage.getItem(k)).join('|');
 syncWithSupabase = async function () {
+  const before = dataSnapshot();
+  const redraw = () => { if (dataSnapshot() !== before) handleExternalDataChange(); };
   try {
     const me = await uid();
     const recipes = {};
     (await must(db.from('recipes').select('*'))).forEach(r => recipes[r.item_name] = { t: clean(r.body), at: 1 });
     writeJSON(KEYS.RECIPES, recipes);
-    if (!me) return handleExternalDataChange();
+    if (!me) return redraw();
     const cs = await must(db.from('customers').select('*').order('created_at', { ascending: false }));
     const rs = await must(db.from('requests').select('*').order('id', { ascending: false }));
     const fs = await must(db.from('feedback').select('*').order('id', { ascending: false }));
@@ -2377,7 +2381,7 @@ syncWithSupabase = async function () {
       name: byId[r.customer_id]?.name, phone: byId[r.customer_id]?.phone, requestedAt: ms(r.created_at) })));
     writeJSON(KEYS.FEEDBACK, fs.map(f => ({ id: f.id, customerId: f.customer_id, rating: f.rating, comment: clean(f.comment),
       name: byId[f.customer_id]?.name, phone: byId[f.customer_id]?.phone, createdAt: ms(f.created_at) })));
-    handleExternalDataChange();
+    redraw();
   } catch (e) { console.warn('sync', e.message); }
 };
 
