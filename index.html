@@ -2512,11 +2512,13 @@ function node(tag, text, parent, cls) {
 }
 const BTN = 'px-3 py-2 m-1 rounded-xl bg-[#d4af37] text-[#1a120b] font-black text-sm';
 const fab = node('button', '', document.body, BTN + ' fixed bottom-20 left-3 z-[150] shadow-2xl hidden');
-const panel = node('div', '', document.body, 'fixed inset-0 z-[160] overflow-auto bg-[#1a120b] p-4 text-[#fdf6e3] text-right hidden');
+const panel = node('div', '', document.body, 'fixed inset-0 z-[160] flex items-end sm:items-center justify-center bg-black/70 text-[#fdf6e3] text-right hidden');
 const tableBox = document.createElement('input'), noteBox = document.createElement('input');
 [tableBox, noteBox].forEach(i => i.className = 'w-full my-1 p-2 rounded-xl bg-[#241910] border border-[#44301f] text-white');
 tableBox.type = 'number'; tableBox.placeholder = 'رقم الترابيزة'; 
 noteBox.placeholder = 'ملاحظة (مثلاً: سكر زيادة)'; noteBox.maxLength = 200;
+const sheet = node('div', '', panel, 'w-full max-w-md max-h-[88vh] overflow-y-auto bg-[#241910] border-2 border-[#d4af37]/60 rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl');
+panel.onclick = e => { if (e.target === panel) { panelOpen = false; draw(); } };
 const isStaff = () => !isCustomerRoute() && isAdminUnlocked();
 fab.onclick = () => { panelOpen = true; draw(); };
 
@@ -2572,11 +2574,19 @@ switchAdminTab = name => {
 };
 tabBtn.className = TAB + 'text-stone-300';
 
+const BADGE = { new: 'bg-amber-900/50 text-amber-300', accepted: 'bg-sky-900/50 text-sky-300',
+  done: 'bg-emerald-900/50 text-emerald-300', rejected: 'bg-red-950/60 text-red-300' };
 function orderCard(o, parent, staff) {
-  const box = node('div', '', parent, 'border border-[#44301f] rounded-2xl p-3 my-2 bg-[#241910]');
-  node('p', 'ترابيزة ' + o.table_no + (staff ? ' · ' + nameOf(o.customer_id) : '') + ' · ' + STATUS[o.status] + (o.paid ? ' · مدفوع' : ''), box, 'font-black');
-  o.items.forEach(i => node('p', i.qty + ' × ' + i.name, box));
-  node('p', o.total + ' EGP' + (o.note ? ' · ' + o.note : ''), box, 'text-stone-400');
+  const box = node('div', '', parent, 'border border-[#44301f] rounded-2xl p-3 my-2 bg-[#1a120b]');
+  const head = node('div', '', box, 'flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#44301f]');
+  node('span', 'ترابيزة ' + o.table_no + (staff ? ' · ' + nameOf(o.customer_id) : ''), head, 'font-black text-sm');
+  node('span', STATUS[o.status] + (o.paid ? ' · مدفوع' : ''), head, 'text-xs font-black px-2.5 py-1 rounded-full ' + BADGE[o.status]);
+  o.items.forEach(i => {
+    const row = node('div', '', box, 'flex justify-between gap-2 text-sm font-bold py-0.5');
+    node('span', i.name, row); node('span', '× ' + i.qty, row, 'text-[#d4af37]');
+  });
+  if (o.note) node('p', '📝 ' + o.note, box, 'text-xs text-stone-400 mt-1');
+  node('p', o.total + ' EGP', box, 'mt-2 font-black text-[#f0cf65] ' + (o.status === 'rejected' ? 'line-through opacity-50' : ''));
   if (!staff) return;
   const set = st => () => act(async () => { await must(db.rpc('set_order_status', { oid: o.id, st })); await loadOrders(); });
   if (o.status === 'new') { node('button', 'قبول', box, BTN).onclick = set('accepted'); node('button', 'رفض', box, BTN).onclick = set('rejected'); }
@@ -2607,21 +2617,34 @@ function draw() {
   fab.classList.toggle('hidden', !(isCustomerRoute() && (count || mine.length)));
   panel.classList.toggle('hidden', !panelOpen);
   if (!panelOpen || document.activeElement === tableBox || document.activeElement === noteBox) return;
-  panel.replaceChildren();
-  node('button', '✕ إغلاق', panel, BTN).onclick = () => { panelOpen = false; draw(); };
-  if (bill) node('p', '💰 حسابك لحد دلوقتي: ' + bill + ' EGP', panel, 'font-black text-[#f0cf65] my-2');
+  sheet.replaceChildren();
+  const top = node('div', '', sheet, 'flex items-center justify-between mb-3');
+  node('h3', '🛒 طلبك', top, 'text-lg font-black text-[#f0cf65]');
+  node('button', '✕', top, 'w-9 h-9 rounded-full bg-[#2f2115] border border-[#44301f] font-black').onclick = () => { panelOpen = false; draw(); };
+  if (bill) {
+    const b = node('div', '', sheet, 'flex justify-between items-center rounded-2xl border border-[#d4af37] bg-[#2f2115] p-3 mb-3');
+    node('span', '💰 حسابك لحد دلوقتي', b, 'text-sm font-black');
+    node('span', bill + ' EGP', b, 'text-lg font-black text-[#f0cf65]');
+  }
   let total = 0;
   Object.entries(cart).forEach(([name, i]) => {
     total += i.price * i.qty;
-    const row = node('div', i.qty + ' × ' + name + ' ', panel);
-    node('button', '−', row, BTN).onclick = () => { if (--i.qty < 1) delete cart[name]; draw(); };
+    const row = node('div', '', sheet, 'flex items-center justify-between gap-2 py-2 border-b border-[#44301f]');
+    node('span', name, row, 'text-sm font-bold');
+    const q = node('div', '', row, 'flex items-center gap-2');
+    const small = 'w-8 h-8 rounded-full bg-[#2f2115] border border-[#d4af37] text-[#f0cf65] font-black';
+    node('button', '−', q, small).onclick = () => { if (--i.qty < 1) delete cart[name]; draw(); };
+    node('span', String(i.qty), q, 'font-black w-5 text-center');
+    node('button', '+', q, small).onclick = () => { i.qty = Math.min(20, i.qty + 1); draw(); };
   });
   if (count) {
-    node('p', 'إجمالي الطلب ده: ' + total + ' EGP (الدفع عند الكاشير)', panel, 'font-black my-2');
-    panel.append(tableBox, noteBox);
-    node('button', 'إرسال الطلب', panel, BTN + ' w-full').onclick = send;
+    node('p', 'إجمالي الطلب: ' + total + ' EGP · الدفع عند الكاشير', sheet, 'text-sm font-black my-3');
+    sheet.append(tableBox, noteBox);
+    node('button', 'إرسال الطلب ✈️', sheet, 'w-full mt-2 py-3 rounded-2xl bg-[#d4af37] text-[#1a120b] font-black').onclick = send;
   }
-  mine.forEach(o => orderCard(o, panel, false));
+  if (!count && !mine.length) node('p', 'لسه ما طلبتش حاجة، اختار من المنيو ☕', sheet, 'text-center text-stone-400 py-6');
+  if (mine.length) node('p', 'طلباتك', sheet, 'text-xs font-black text-stone-400 mt-4');
+  mine.forEach(o => orderCard(o, sheet, false));
 }
 async function send() {
   const t = parseInt(tableBox.value, 10);
@@ -2694,17 +2717,53 @@ setInterval(() => { if (!document.hidden || isStaff()) loadOrders().catch(e => c
     label.textContent = '🔑 كود استرجاع كارتك: ' + data.code + ' (صوّر الشاشة واحتفظ بيه)';
     card.append(label);
   }, 3000);
-  if (!isCustomerRoute()) {
-    const b = make('button', '🔑 كود عميل', 'fixed bottom-20 right-3 z-[150] px-3 py-2 rounded-xl bg-[#2f2115] border border-[#d4af37] text-[#f0cf65] font-black text-sm hidden');
-    document.body.append(b);
-    setInterval(() => b.classList.toggle('hidden', !(isAdminUnlocked() && sessionStorage.getItem(KEYS.SESSION_ROLE) === 'owner')), 1000);
-    b.onclick = () => act(async () => {
-      const p = normalizePhoneNumber(prompt('رقم العميل:') || '');
-      const c = getCustomers().find(x => x.phone === p);
-      if (!c) return showToast('الرقم مش موجود', '⚠️');
-      const r = await must(db.from('recovery').select('code').eq('customer_id', c.id).maybeSingle());
-      alert('كود ' + c.name + ': ' + r.code);
-    });
+  // staff page: a "codes" tab for the owner (the database refuses everyone else)
+  const first = document.getElementById('admin-tab-btn-requests');
+  if (!isCustomerRoute() && first) {
+    const TAB = 'py-2.5 px-2.5 rounded-xl text-xs font-black transition ';
+    const tab = make('button', '🔑 أكواد العملاء', TAB + 'text-stone-300 hidden');
+    tab.id = 'admin-tab-btn-codes';
+    first.parentElement.append(tab);
+    const page = make('section', '', 'hidden space-y-2 text-right text-[#fdf6e3]');
+    const search = make('input', '', INPUT), list = make('div');
+    search.placeholder = 'دوّر بالاسم أو رقم الموبايل';
+    page.append(make('p', 'اتأكد إن اللي قدامك هو صاحب الرقم قبل ما تديله الكود.', 'text-xs font-bold text-amber-300'), search, list);
+    document.getElementById('admin-panel-requests').before(page);
+    const draw = () => {
+      list.replaceChildren();
+      const q = search.value.trim().toLowerCase();
+      const found = getCustomers().filter(c => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q));
+      if (!found.length) list.append(make('p', 'مفيش عملاء', 'text-stone-400 text-center py-4'));
+      found.forEach(c => {
+        const row = make('div', '', 'flex items-center justify-between gap-2 bg-[#241910] border border-[#44301f] rounded-2xl p-3 my-2');
+        const show = make('button', 'اظهر الكود', 'px-3 py-2 rounded-xl bg-[#d4af37] text-[#1a120b] font-black text-xs');
+        show.onclick = () => act(async () => {
+          const r = await must(db.from('recovery').select('code').eq('customer_id', c.id).maybeSingle());
+          show.textContent = r ? r.code : 'مفيش كود';
+        });
+        row.append(make('span', c.name + ' · ' + c.phone, 'text-sm font-bold'), show);
+        list.append(row);
+      });
+    };
+    search.oninput = draw;
+    const previous = switchAdminTab;
+    switchAdminTab = name => {
+      const mine = name === 'codes' && isOwnerSession();
+      previous(mine || name === 'codes' ? 'requests' : name);
+      page.classList.toggle('hidden', !mine);
+      tab.className = TAB + (mine ? 'bg-[#d4af37] text-[#1a120b]' : 'text-stone-300') + (isOwnerSession() ? '' : ' hidden');
+      if (mine) {
+        document.getElementById('admin-panel-requests').classList.add('hidden');
+        first.className = TAB + 'text-stone-300';
+        draw();
+      }
+    };
+    tab.onclick = () => switchAdminTab('codes');
+    setInterval(() => {
+      const owner = isAdminUnlocked() && isOwnerSession();
+      tab.classList.toggle('hidden', !owner);
+      if (!owner) page.classList.add('hidden');
+    }, 1000);
   }
 })();
 </script>
