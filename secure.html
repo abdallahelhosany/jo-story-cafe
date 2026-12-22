@@ -2484,12 +2484,68 @@ document.addEventListener('DOMContentLoaded', async () => {
       const card = document.getElementById(id)?.closest('.rounded-3xl');
       if (card) card.style.display = 'none';
     });
-    if (!isAdminUnlocked()) await db.auth.signOut({ scope: 'local' });
-    else if (!await uid()) lockAdminSession();
+    // staff only: never sign a customer out, their card is tied to this session
+    if (!isCustomerRoute()) {
+      if (!isAdminUnlocked()) await db.auth.signOut({ scope: 'local' });
+      else if (!await uid()) lockAdminSession();
+    }
   }
   syncWithSupabase(false);
   setInterval(() => { if (!document.hidden) syncWithSupabase(false); }, 4000);
 });
+</script>
+<script>
+// CARD RECOVERY: phone + secret code
+(() => {
+  const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ''; e.className = cls || ''; return e; };
+  const BTN2 = 'w-full mt-2 py-2.5 rounded-2xl bg-[#2f2115] border border-[#d4af37] text-[#f0cf65] font-black text-sm';
+  const INPUT = 'w-full mt-2 p-2.5 rounded-xl bg-[#1a120b] border border-[#44301f] text-white text-center';
+  const form = document.getElementById('cust-reg-name')?.closest('form');
+  if (form) {
+    const open = make('button', 'عندي كارت قبل كده', BTN2), box = make('div', '', 'hidden'),
+      code = make('input', '', INPUT), go = make('button', 'رجّع كارتي', BTN2);
+    open.type = go.type = 'button';
+    code.placeholder = 'كود الاسترجاع (اكتب رقمك فوق)';
+    open.onclick = () => box.classList.toggle('hidden');
+    go.onclick = () => act(async () => {
+      const p = normalizePhoneNumber(document.getElementById('cust-reg-phone').value);
+      if (!p || !code.value.trim()) return showToast('اكتب الرقم والكود', '⚠️');
+      if (!await uid()) {
+        try { await must(db.auth.signInAnonymously({ options: { captchaToken: captchaToken('cust-reg-name') } })); }
+        finally { captchaReset('cust-reg-name'); }
+      }
+      const done = await must(db.rpc('recover_card', { p, c: code.value }));
+      showToast(done ? 'رجعنالك كارتك' : 'الرقم أو الكود غلط، أو المحاولات كتير', done ? '✅' : '❌');
+    });
+    box.append(code, go);
+    form.append(open, box);
+  }
+  const card = document.getElementById('customer-card-box');
+  const label = make('div', '', 'text-center text-sm font-black text-[#f0cf65] border border-dashed border-[#d4af37] rounded-2xl p-3');
+  let shownFor = null;
+  setInterval(async () => {
+    if (!isCustomerRoute() || !card) return;
+    const me = await uid();
+    if (!me || me === shownFor) return;
+    const { data } = await db.from('recovery').select('code').eq('customer_id', me).maybeSingle();
+    if (!data) return;
+    shownFor = me;
+    label.textContent = '🔑 كود استرجاع كارتك: ' + data.code + ' (صوّر الشاشة واحتفظ بيه)';
+    card.append(label);
+  }, 3000);
+  if (!isCustomerRoute()) {
+    const b = make('button', '🔑 كود عميل', 'fixed bottom-20 right-3 z-[150] px-3 py-2 rounded-xl bg-[#2f2115] border border-[#d4af37] text-[#f0cf65] font-black text-sm hidden');
+    document.body.append(b);
+    setInterval(() => b.classList.toggle('hidden', !(isAdminUnlocked() && sessionStorage.getItem(KEYS.SESSION_ROLE) === 'owner')), 1000);
+    b.onclick = () => act(async () => {
+      const p = normalizePhoneNumber(prompt('رقم العميل:') || '');
+      const c = getCustomers().find(x => x.phone === p);
+      if (!c) return showToast('الرقم مش موجود', '⚠️');
+      const r = await must(db.from('recovery').select('code').eq('customer_id', c.id).maybeSingle());
+      alert('كود ' + c.name + ': ' + r.code);
+    });
+  }
+})();
 </script>
 </body>
 </html>
