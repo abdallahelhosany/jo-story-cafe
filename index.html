@@ -2338,6 +2338,9 @@ alter table loyalty_state enable row level security;
 const db = supabase.createClient('https://faoyijogqeqsoambvjuw.supabase.co',
   'sb_publishable_98ueDC2oUK81xbrqK9Y2yw_oSpu0prF',
   { auth: { storageKey: isCustomerRoute() ? 'jo_customer' : 'jo_staff' } });
+// the customer page and the staff page must never share a cache (same browser, two tabs)
+if (isCustomerRoute()) ['CUSTOMERS', 'REQUESTS', 'FEEDBACK', 'RECIPES', 'ACTIVE_CUST_ID', 'ACTIVITY']
+  .forEach(k => KEYS[k] += '_cust');
 [KEYS.CUSTOMERS, KEYS.REQUESTS, KEYS.FEEDBACK].forEach(k => writeJSON(k, []));
 writeJSON(KEYS.RECIPES, {}); writeJSON(KEYS.ACTIVE_CUST_ID, null);
 
