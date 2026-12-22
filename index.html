@@ -2502,6 +2502,160 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 <script>
+// TABLE ORDERS (test). All text goes through textContent.
+const cart = {};
+const STATUS = { new: '⏳ مستني', accepted: '👨‍🍳 بيتحضّر', done: '✅ اتسلّم', rejected: '❌ اترفض' };
+let orderRows = [], panelOpen = false, lastNew = 0, audio;
+function node(tag, text, parent, cls) {
+  const e = document.createElement(tag); e.textContent = text || ''; if (cls) e.className = cls;
+  if (parent) parent.appendChild(e); return e;
+}
+const BTN = 'px-3 py-2 m-1 rounded-xl bg-[#d4af37] text-[#1a120b] font-black text-sm';
+const fab = node('button', '', document.body, BTN + ' fixed bottom-20 left-3 z-[150] shadow-2xl hidden');
+const panel = node('div', '', document.body, 'fixed inset-0 z-[160] overflow-auto bg-[#1a120b] p-4 text-[#fdf6e3] text-right hidden');
+const tableBox = document.createElement('input'), noteBox = document.createElement('input');
+[tableBox, noteBox].forEach(i => i.className = 'w-full my-1 p-2 rounded-xl bg-[#241910] border border-[#44301f] text-white');
+tableBox.type = 'number'; tableBox.placeholder = 'رقم الترابيزة'; 
+noteBox.placeholder = 'ملاحظة (مثلاً: سكر زيادة)'; noteBox.maxLength = 200;
+const isStaff = () => !isCustomerRoute() && isAdminUnlocked();
+fab.onclick = () => { panelOpen = true; draw(); };
+
+const oldOpenRecipe = openRecipe;
+openRecipe = (catId, idx) => {
+  oldOpenRecipe(catId, idx);
+  if (!isCustomerRoute()) return;
+  const item = MENU_CATEGORIES.find(c => c.id === catId).items[idx];
+  // "40S-55D" means two sizes: one button for each
+  const two = String(item.price).match(/^(\d+)s-(\d+)d$/i);
+  const options = two
+    ? [[item.name + ' (سنجل)', Number(two[1])], [item.name + ' (دبل)', Number(two[2])]]
+    : [[item.name, Number(item.price)]];
+  options.forEach(([name, price]) => {
+    if (isNaN(price)) return;
+    const label = two ? '➕ ' + name.slice(item.name.length + 1) + ' · ' + price + ' EGP' : '➕ أضف للطلب';
+    const btn = node('button', label, document.querySelector('#recipe-modal > div'), BTN + ' w-full');
+    btn.onclick = () => {
+      cart[name] = { price, qty: Math.min(20, (cart[name]?.qty || 0) + 1) };
+      closeRecipeModal(); showToast('اتضاف للطلب', '🛒'); draw();
+    };
+  });
+};
+
+// orders that are accepted or served and not paid yet
+const billOf = cid => orderRows.filter(o => o.customer_id === cid && !o.paid && (o.status === 'accepted' || o.status === 'done'))
+  .reduce((n, o) => n + Number(o.total), 0);
+const nameOf = cid => getCustomers().find(c => c.id === cid)?.name || '';
+
+// staff: a real tab next to the others
+const tabs = document.getElementById('admin-tab-btn-requests')?.parentElement;
+const ordersPanel = node('section', '', null, 'hidden space-y-3 text-right text-[#fdf6e3]');
+const tabBtn = node('button', '🛎️ الطلبات', null);
+const TAB = 'py-2.5 px-2.5 rounded-xl text-xs font-black transition ';
+tabBtn.id = 'admin-tab-btn-orders'; ordersPanel.id = 'admin-panel-orders';
+tabBtn.onclick = () => switchAdminTab('orders');
+if (tabs) {
+  tabs.insertBefore(tabBtn, tabs.children[1]);
+  tabs.style.gridTemplateColumns = 'repeat(auto-fit, minmax(100px, 1fr))';
+  document.getElementById('admin-panel-requests').before(ordersPanel);
+}
+const oldSwitch = switchAdminTab;
+switchAdminTab = name => {
+  const mine = name === 'orders';
+  oldSwitch(mine ? 'requests' : name);
+  ordersPanel.classList.toggle('hidden', !mine);
+  tabBtn.className = TAB + (mine ? 'bg-[#d4af37] text-[#1a120b]' : 'text-stone-300');
+  if (mine) {
+    document.getElementById('admin-panel-requests').classList.add('hidden');
+    const r = document.getElementById('admin-tab-btn-requests');
+    r.className = TAB + 'text-stone-300';
+  }
+};
+tabBtn.className = TAB + 'text-stone-300';
+
+function orderCard(o, parent, staff) {
+  const box = node('div', '', parent, 'border border-[#44301f] rounded-2xl p-3 my-2 bg-[#241910]');
+  node('p', 'ترابيزة ' + o.table_no + (staff ? ' · ' + nameOf(o.customer_id) : '') + ' · ' + STATUS[o.status] + (o.paid ? ' · مدفوع' : ''), box, 'font-black');
+  o.items.forEach(i => node('p', i.qty + ' × ' + i.name, box));
+  node('p', o.total + ' EGP' + (o.note ? ' · ' + o.note : ''), box, 'text-stone-400');
+  if (!staff) return;
+  const set = st => () => act(async () => { await must(db.rpc('set_order_status', { oid: o.id, st })); await loadOrders(); });
+  if (o.status === 'new') { node('button', 'قبول', box, BTN).onclick = set('accepted'); node('button', 'رفض', box, BTN).onclick = set('rejected'); }
+  if (o.status === 'accepted') node('button', 'اتسلّم', box, BTN).onclick = set('done');
+}
+function drawStaff() {
+  tabBtn.textContent = '🛎️ الطلبات (' + orderRows.filter(o => o.status === 'new').length + ')';
+  ordersPanel.replaceChildren();
+  node('h3', '💰 الحسابات المفتوحة', ordersPanel, 'font-black text-[#f0cf65]');
+  const open = [...new Set(orderRows.map(o => o.customer_id))].filter(billOf);
+  if (!open.length) node('p', 'مفيش حسابات مفتوحة', ordersPanel, 'text-stone-400');
+  open.forEach(cid => {
+    const table = orderRows.find(o => o.customer_id === cid && !o.paid).table_no;
+    const box = node('div', nameOf(cid) + ' · ترابيزة ' + table + ' · ' + billOf(cid) + ' EGP ', ordersPanel, 'border border-[#d4af37] rounded-2xl p-3 font-black');
+    node('button', 'تم الدفع', box, BTN).onclick = () => confirm('تأكيد دفع ' + billOf(cid) + ' EGP؟') &&
+      act(async () => { await must(db.rpc('pay_bill', { cid })); await loadOrders(); });
+  });
+  node('h3', 'الطلبات', ordersPanel, 'font-black text-[#f0cf65] mt-3');
+  orderRows.filter(o => !o.paid).forEach(o => orderCard(o, ordersPanel, true));
+}
+
+function draw() {
+  if (isStaff()) { fab.classList.add('hidden'); panel.classList.add('hidden'); return drawStaff(); }
+  const count = Object.values(cart).reduce((n, i) => n + i.qty, 0);
+  const mine = orderRows.filter(o => !o.paid);
+  const bill = mine.length ? billOf(mine[0].customer_id) : 0;
+  fab.textContent = '🛒 طلبي (' + count + ')' + (bill ? ' · الحساب ' + bill : '');
+  fab.classList.toggle('hidden', !(isCustomerRoute() && (count || mine.length)));
+  panel.classList.toggle('hidden', !panelOpen);
+  if (!panelOpen || document.activeElement === tableBox || document.activeElement === noteBox) return;
+  panel.replaceChildren();
+  node('button', '✕ إغلاق', panel, BTN).onclick = () => { panelOpen = false; draw(); };
+  if (bill) node('p', '💰 حسابك لحد دلوقتي: ' + bill + ' EGP', panel, 'font-black text-[#f0cf65] my-2');
+  let total = 0;
+  Object.entries(cart).forEach(([name, i]) => {
+    total += i.price * i.qty;
+    const row = node('div', i.qty + ' × ' + name + ' ', panel);
+    node('button', '−', row, BTN).onclick = () => { if (--i.qty < 1) delete cart[name]; draw(); };
+  });
+  if (count) {
+    node('p', 'إجمالي الطلب ده: ' + total + ' EGP (الدفع عند الكاشير)', panel, 'font-black my-2');
+    panel.append(tableBox, noteBox);
+    node('button', 'إرسال الطلب', panel, BTN + ' w-full').onclick = send;
+  }
+  mine.forEach(o => orderCard(o, panel, false));
+}
+async function send() {
+  const t = parseInt(tableBox.value, 10);
+  if (!(t >= 1 && t <= 99)) return showToast('اكتب رقم الترابيزة', '⚠️');
+  if (!await uid()) return showToast('سجّل كارتك الأول', '⚠️');
+  await act(async () => {
+    await must(db.rpc('place_order', { t, note: noteBox.value.trim(),
+      cart: Object.entries(cart).map(([name, i]) => ({ name, qty: i.qty })) }));
+    Object.keys(cart).forEach(k => delete cart[k]);
+    noteBox.value = '';
+    showToast('طلبك وصل للكاشير', '✅');
+    await loadOrders();
+  });
+}
+function beep() {
+  audio = audio || new AudioContext();
+  const o = audio.createOscillator(); o.connect(audio.destination); o.frequency.value = 880;
+  o.start(); o.stop(audio.currentTime + 0.4);
+}
+document.addEventListener('click', () => { audio = audio || new AudioContext(); audio.resume(); });
+async function loadOrders() {
+  if (!await uid() || (!isCustomerRoute() && !isAdminUnlocked())) { orderRows = []; panelOpen = panelOpen && isCustomerRoute(); return draw(); }
+  const { data, error } = await db.from('orders').select('*').order('id', { ascending: false }).limit(200);
+  if (error) return console.warn(error.message);
+  const changed = JSON.stringify(data) !== JSON.stringify(orderRows);
+  orderRows = data;
+  const newest = Math.max(0, ...data.filter(o => o.status === 'new').map(o => o.id));
+  if (isStaff() && newest) beep();
+  lastNew = Math.max(lastNew, newest);
+  if (changed || !panelOpen) draw();
+}
+setInterval(() => { if (!document.hidden || isStaff()) loadOrders().catch(e => console.warn(e.message)); }, 4000);
+</script>
+<script>
 // CARD RECOVERY: phone + secret code
 (() => {
   const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ''; e.className = cls || ''; return e; };
