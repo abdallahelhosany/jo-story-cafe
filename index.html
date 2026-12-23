@@ -2592,9 +2592,33 @@ function orderCard(o, parent, staff) {
   if (o.status === 'new') { node('button', 'قبول', box, BTN).onclick = set('accepted'); node('button', 'رفض', box, BTN).onclick = set('rejected'); }
   if (o.status === 'accepted') node('button', 'اتسلّم', box, BTN).onclick = set('done');
 }
+let payments = [], view = 'now';
+const when = d => new Date(d).toLocaleString('ar-EG', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+function logCard(title, lines, foot) {
+  const box = node('div', '', ordersPanel, 'border border-[#44301f] rounded-2xl p-3 my-2 bg-[#241910]');
+  node('p', title, box, 'font-black text-sm');
+  lines.forEach(i => node('p', i.qty + ' × ' + i.name, box, 'text-sm'));
+  node('p', foot, box, 'text-xs font-bold text-stone-400 mt-1');
+}
 function drawStaff() {
   tabBtn.textContent = '🛎️ الطلبات (' + orderRows.filter(o => o.status === 'new').length + ')';
   ordersPanel.replaceChildren();
+  const bar = node('div', '', ordersPanel, 'flex gap-2 flex-wrap');
+  [['now', 'الحالية'], ['drinks', '☕ سجل المشروبات'], ['pay', '💵 سجل الدفع']].forEach(([k, label]) => {
+    node('button', label, bar, 'px-3 py-2 rounded-xl text-xs font-black ' + (view === k ? 'bg-[#d4af37] text-[#1a120b]' : 'bg-[#2f2115] border border-[#44301f]'))
+      .onclick = () => { view = k; drawStaff(); };
+  });
+  if (view === 'drinks') {
+    if (!orderRows.length) node('p', 'السجل فاضي', ordersPanel, 'text-stone-400');
+    orderRows.forEach(o => logCard('ترابيزة ' + o.table_no + ' · ' + nameOf(o.customer_id) + ' · ' + STATUS[o.status], o.items, when(o.created_at)));
+    return;
+  }
+  if (view === 'pay') {
+    if (!payments.length) node('p', 'مفيش مدفوعات لسه', ordersPanel, 'text-stone-400');
+    payments.forEach(p => logCard('ترابيزة ' + p.table_no + ' · ' + p.name + ' · دفع ' + p.total + ' EGP', p.items,
+      '✅ تم إنهاء الشيك: ' + when(p.paid_at) + ' · ' + (p.cashier === 'owner' ? 'المالك' : 'الكاشير')));
+    return;
+  }
   node('h3', '💰 الحسابات المفتوحة', ordersPanel, 'font-black text-[#f0cf65]');
   const open = [...new Set(orderRows.map(o => o.customer_id))].filter(billOf);
   if (!open.length) node('p', 'مفيش حسابات مفتوحة', ordersPanel, 'text-stone-400');
@@ -2669,7 +2693,10 @@ async function loadOrders() {
   if (!await uid() || (!isCustomerRoute() && !isAdminUnlocked())) { orderRows = []; panelOpen = panelOpen && isCustomerRoute(); return draw(); }
   const { data, error } = await db.from('orders').select('*').order('id', { ascending: false }).limit(200);
   if (error) return console.warn(error.message);
-  const changed = JSON.stringify(data) !== JSON.stringify(orderRows);
+  let paid = payments;
+  if (isStaff()) paid = (await db.from('payments').select('*').order('id', { ascending: false }).limit(200)).data || payments;
+  const changed = JSON.stringify([data, paid]) !== JSON.stringify([orderRows, payments]);
+  payments = paid;
   orderRows = data;
   const newest = Math.max(0, ...data.filter(o => o.status === 'new').map(o => o.id));
   if (isStaff() && newest) beep();
