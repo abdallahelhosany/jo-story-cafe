@@ -1,0 +1,43 @@
+* { box-sizing: border-box; }
+    body {
+      font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+      background-color: #1a120b;
+      color: #fdf6e3;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    @keyframes stampConfirm {
+      0% { transform: scale(0.4) rotate(-10deg); opacity: 0; }
+      70% { transform: scale(1.12) rotate(3deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-stamp-confirm {
+      animation: stampConfirm 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.4); }
+      50% { box-shadow: 0 0 0 10px rgba(212, 175, 55, 0); }
+    }
+    .pulse-gold { animation: pulseGold 2.2s infinite; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @media print {
+      body { background: #FFFFFF !important; color: #1a120b !important; }
+      body * { visibility: hidden; }
+      #printable-stand-card, #printable-stand-card * { visibility: visible; }
+      #printable-stand-card {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 370px;
+        height: fit-content;
+        background: #FFFFFF !important;
+        color: #1a120b !important;
+        border: 3px solid #1a120b !important;
+        box-shadow: none !important;
+      }
+    }
