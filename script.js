@@ -1860,7 +1860,7 @@ const BADGE = { new: 'bg-amber-900/50 text-amber-300', accepted: 'bg-sky-900/50 
 function orderCard(o, parent, staff) {
   const box = node('div', '', parent, 'border border-[#44301f] rounded-2xl p-3 my-2 bg-[#1a120b]');
   const head = node('div', '', box, 'flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#44301f]');
-  node('span', 'ترابيزة ' + o.table_no + (staff ? ' · ' + nameOf(o.customer_id) : ''), head, 'font-black text-sm');
+  node('span', (staff ? tableLabel(o.table_no) : 'ترابيزة ' + o.table_no) + (staff ? ' · ' + nameOf(o.customer_id) : ''), head, 'font-black text-sm');
   node('span', STATUS[o.status] + (o.paid ? ' · مدفوع' : ''), head, 'text-xs font-black px-2.5 py-1 rounded-full ' + BADGE[o.status]);
   o.items.forEach(i => {
     const row = node('div', '', box, 'flex justify-between gap-2 text-sm font-bold py-0.5');
@@ -1881,6 +1881,8 @@ function logCard(title, lines, foot) {
   lines.forEach(i => node('p', i.qty + ' × ' + i.name, box, 'text-sm'));
   node('p', foot, box, 'text-xs font-bold text-stone-400 mt-1');
 }
+let tableNames = {};
+const tableLabel = n => 'ترابيزة ' + n + (tableNames[n] ? ' · ' + tableNames[n] : '');
 function drawStaff() {
   tabBtn.textContent = '🛎️ الطلبات (' + orderRows.filter(o => o.status === 'new').length + ')';
   ordersPanel.replaceChildren();
@@ -1891,13 +1893,13 @@ function drawStaff() {
   });
   if (view === 'drinks') {
     if (!orderRows.length) node('p', 'السجل فاضي', ordersPanel, 'text-stone-400');
-    orderRows.forEach(o => logCard('ترابيزة ' + o.table_no + ' · ' + nameOf(o.customer_id) + ' · ' + STATUS[o.status], o.items, when(o.created_at)));
+    orderRows.forEach(o => logCard(tableLabel(o.table_no) + ' · ' + nameOf(o.customer_id) + ' · ' + STATUS[o.status], o.items, when(o.created_at)));
     return;
   }
   if (view === 'pay') {
     if (!payments.length) node('p', 'مفيش مدفوعات لسه', ordersPanel, 'text-stone-400');
-    payments.forEach(p => logCard('ترابيزة ' + p.table_no + ' · ' + p.name + ' · دفع ' + p.total + ' EGP', p.items,
-      '✅ تم إنهاء الشيك: ' + when(p.paid_at) + ' · ' + (p.cashier === 'owner' ? 'المالك' : 'الكاشير')));
+    payments.forEach(p => logCard(tableLabel(p.table_no) + ' · ' + p.name + ' · دفع ' + p.total + ' EGP', p.items,
+      '✅ تم إنهاء الشيك: ' + when(p.paid_at) + ' · ' + (p.cashier === 'owner' ? 'المالك' : 'الكاشير') + (p.method ? ' · ' + p.method : '')));
     return;
   }
   node('h3', '💰 الحسابات المفتوحة', ordersPanel, 'font-black text-[#f0cf65]');
@@ -1905,9 +1907,12 @@ function drawStaff() {
   if (!open.length) node('p', 'مفيش حسابات مفتوحة', ordersPanel, 'text-stone-400');
   open.forEach(cid => {
     const table = orderRows.find(o => o.customer_id === cid && !o.paid).table_no;
-    const box = node('div', nameOf(cid) + ' · ترابيزة ' + table + ' · ' + billOf(cid) + ' EGP ', ordersPanel, 'border border-[#d4af37] rounded-2xl p-3 font-black');
-    node('button', 'تم الدفع', box, BTN).onclick = () => confirm('تأكيد دفع ' + billOf(cid) + ' EGP؟') &&
-      act(async () => { await must(db.rpc('pay_bill', { cid })); await loadOrders(); });
+    const box = node('div', nameOf(cid) + ' · ' + tableLabel(table) + ' · ' + billOf(cid) + ' EGP ', ordersPanel, 'border border-[#d4af37] rounded-2xl p-3 font-black');
+    node('p', 'اختار طريقة الدفع:', box, 'text-xs text-stone-400 mt-2');
+    ['كاش', 'إنستا باي', 'فودافون كاش', 'فيزا'].forEach(method => {
+      node('button', method, box, BTN).onclick = () => confirm('تأكيد دفع ' + billOf(cid) + ' EGP ' + method + '؟') &&
+        act(async () => { await must(db.rpc('pay_bill', { cid, method })); await loadOrders(); });
+    });
   });
   node('h3', 'الطلبات', ordersPanel, 'font-black text-[#f0cf65] mt-3');
   orderRows.filter(o => !o.paid).forEach(o => orderCard(o, ordersPanel, true));
@@ -2076,4 +2081,47 @@ setInterval(() => { if (!document.hidden || isStaff()) loadOrders().catch(e => c
       if (!owner) page.classList.add('hidden');
     }, 1000);
   }
+})();
+
+// NAMED TABLES: the owner pins a name to a table number (settings tab)
+(() => {
+  if (isCustomerRoute()) return;
+  const anchor = document.getElementById('recipe-cat-select')?.closest('.rounded-3xl');
+  if (!anchor) return;
+  const card = node('div', '', null, 'owner-only bg-[#241910] border border-[#44301f] rounded-3xl p-5 space-y-2 text-right');
+  anchor.before(card);
+  node('h2', '🪑 تثبيت الترابيزات', card, 'text-base font-black text-white');
+  node('p', 'الاسم هيظهر مع رقم الترابيزة في الطلبات والحسابات والسجلات.', card, 'text-xs text-stone-400 font-bold');
+  const INPUT = 'w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3 py-2.5 text-sm font-bold text-white';
+  const num = node('input', '', card, INPUT), label = node('input', '', card, INPUT);
+  num.type = 'number'; num.placeholder = 'رقم الترابيزة'; label.placeholder = 'الاسم (مثلاً: د. أحمد)'; label.maxLength = 40;
+  const save = node('button', 'تثبيت', card, BTN + ' w-full'), list = node('div', '', card);
+  let last = '';
+  const load = async () => {
+    if (!isAdminUnlocked()) return;
+    const { data } = await db.from('table_names').select('*').order('table_no');
+    if (!data || JSON.stringify(data) === last) return;
+    last = JSON.stringify(data);
+    tableNames = Object.fromEntries(data.map(r => [r.table_no, r.label]));
+    list.replaceChildren();
+    data.forEach(r => {
+      const row = node('div', '', list, 'flex items-center justify-between border-b border-[#44301f] py-1');
+      node('span', 'ترابيزة ' + r.table_no + ' · ' + r.label, row, 'text-sm font-bold');
+      node('button', 'إلغاء', row, BTN).onclick = () => act(async () => {
+        await must(db.from('table_names').delete().eq('table_no', r.table_no)); await load();
+      });
+    });
+    drawStaff();
+  };
+  save.onclick = () => {
+    const table_no = parseInt(num.value, 10), name = label.value.trim();
+    if (!(table_no >= 1 && table_no <= 99) || !name) return showToast('اكتب رقم الترابيزة والاسم', '⚠️');
+    act(async () => {
+      await must(db.from('table_names').upsert({ table_no, label: name }));
+      num.value = label.value = '';
+      await load();
+    });
+  };
+  setInterval(() => load().catch(e => console.warn(e.message)), 4000);
+  load().catch(() => {});
 })();
