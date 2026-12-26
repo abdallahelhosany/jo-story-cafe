@@ -1827,7 +1827,10 @@ openRecipe = (catId, idx) => {
 // orders that are accepted or served and not paid yet
 const billOf = cid => orderRows.filter(o => o.customer_id === cid && !o.paid && (o.status === 'accepted' || o.status === 'done'))
   .reduce((n, o) => n + Number(o.total), 0);
-const nameOf = cid => getCustomers().find(c => c.id === cid)?.name || '';
+const nameOf = cid => {
+  const c = getCustomers().find(x => x.id === cid);
+  return !c ? '' : regulars[c.phone] ? regulars[c.phone] + ' (' + c.phone + ')' : c.name;
+};
 
 // staff: a real tab next to the others
 const tabs = document.getElementById('admin-tab-btn-requests')?.parentElement;
@@ -1860,7 +1863,7 @@ const BADGE = { new: 'bg-amber-900/50 text-amber-300', accepted: 'bg-sky-900/50 
 function orderCard(o, parent, staff) {
   const box = node('div', '', parent, 'border border-[#44301f] rounded-2xl p-3 my-2 bg-[#1a120b]');
   const head = node('div', '', box, 'flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#44301f]');
-  node('span', (staff ? tableLabel(o.table_no) : 'ترابيزة ' + o.table_no) + (staff ? ' · ' + nameOf(o.customer_id) : ''), head, 'font-black text-sm');
+  node('span', (staff ? tableLabel(o.table_no) : o.table_no ? 'ترابيزة ' + o.table_no : 'طلبك') + (staff ? ' · ' + nameOf(o.customer_id) : ''), head, 'font-black text-sm');
   node('span', STATUS[o.status] + (o.paid ? ' · مدفوع' : ''), head, 'text-xs font-black px-2.5 py-1 rounded-full ' + BADGE[o.status]);
   o.items.forEach(i => {
     const row = node('div', '', box, 'flex justify-between gap-2 text-sm font-bold py-0.5');
@@ -1881,8 +1884,8 @@ function logCard(title, lines, foot) {
   lines.forEach(i => node('p', i.qty + ' × ' + i.name, box, 'text-sm'));
   node('p', foot, box, 'text-xs font-bold text-stone-400 mt-1');
 }
-let tableNames = {};
-const tableLabel = n => 'ترابيزة ' + n + (tableNames[n] ? ' · ' + tableNames[n] : '');
+let regulars = {}, myRegular = null;
+const tableLabel = n => n === 0 ? '⭐ زبون ثابت' : 'ترابيزة ' + n;
 function drawStaff() {
   tabBtn.textContent = '🛎️ الطلبات (' + orderRows.filter(o => o.status === 'new').length + ')';
   ordersPanel.replaceChildren();
@@ -1949,7 +1952,7 @@ function draw() {
   });
   if (count) {
     node('p', 'إجمالي الطلب: ' + total + ' EGP · الدفع عند الكاشير', sheet, 'text-sm font-black my-3');
-    sheet.append(tableBox, noteBox);
+    if (myRegular) sheet.append(noteBox); else sheet.append(tableBox, noteBox);
     node('button', 'إرسال الطلب ✈️', sheet, 'w-full mt-2 py-3 rounded-2xl bg-[#d4af37] text-[#1a120b] font-black').onclick = send;
   }
   if (!count && !mine.length) node('p', 'لسه ما طلبتش حاجة، اختار من المنيو ☕', sheet, 'text-center text-stone-400 py-6');
@@ -1957,8 +1960,8 @@ function draw() {
   mine.forEach(o => orderCard(o, sheet, false));
 }
 async function send() {
-  const t = parseInt(tableBox.value, 10);
-  if (!(t >= 1 && t <= 99)) return showToast('اكتب رقم الترابيزة', '⚠️');
+  const t = myRegular ? 0 : parseInt(tableBox.value, 10);
+  if (!myRegular && !(t >= 1 && t <= 99)) return showToast('اكتب رقم الترابيزة', '⚠️');
   if (!await uid()) return showToast('سجّل كارتك الأول', '⚠️');
   await act(async () => {
     await must(db.rpc('place_order', { t, note: noteBox.value.trim(),
@@ -2083,42 +2086,53 @@ setInterval(() => { if (!document.hidden || isStaff()) loadOrders().catch(e => c
   }
 })();
 
-// NAMED TABLES: the owner pins a name to a table number (settings tab)
+// REGULARS: the owner pins phone + name; those customers order without a table number
 (() => {
-  if (isCustomerRoute()) return;
+  if (isCustomerRoute()) {
+    const check = async () => {
+      if (!await uid()) return;
+      const { data, error } = await db.rpc('my_regular');
+      if (error || data === myRegular) return;
+      myRegular = data;
+      draw();
+    };
+    setInterval(() => check().catch(e => console.warn(e.message)), 15000);
+    setTimeout(() => check().catch(() => {}), 1500);
+    return;
+  }
   const anchor = document.getElementById('recipe-cat-select')?.closest('.rounded-3xl');
   if (!anchor) return;
   const card = node('div', '', null, 'owner-only bg-[#241910] border border-[#44301f] rounded-3xl p-5 space-y-2 text-right');
   anchor.before(card);
-  node('h2', '🪑 تثبيت الترابيزات', card, 'text-base font-black text-white');
-  node('p', 'الاسم هيظهر مع رقم الترابيزة في الطلبات والحسابات والسجلات.', card, 'text-xs text-stone-400 font-bold');
+  node('h2', '⭐ الزباين الثابتين', card, 'text-base font-black text-white');
+  node('p', 'سجّل رقم الزبون واسمه. لما يطلب مش هيتسأل عن الترابيزة، والطلب يوصلك باسمه.', card, 'text-xs text-stone-400 font-bold');
   const INPUT = 'w-full bg-[#1a120b] border border-[#44301f] rounded-xl px-3 py-2.5 text-sm font-bold text-white';
-  const num = node('input', '', card, INPUT), label = node('input', '', card, INPUT);
-  num.type = 'number'; num.placeholder = 'رقم الترابيزة'; label.placeholder = 'الاسم (مثلاً: د. أحمد)'; label.maxLength = 40;
+  const phone = node('input', '', card, INPUT), label = node('input', '', card, INPUT);
+  phone.type = 'tel'; phone.placeholder = 'رقم التليفون'; label.placeholder = 'الاسم (مثلاً: أبو ياسين)'; label.maxLength = 40;
   const save = node('button', 'تثبيت', card, BTN + ' w-full'), list = node('div', '', card);
   let last = '';
   const load = async () => {
     if (!isAdminUnlocked()) return;
-    const { data } = await db.from('table_names').select('*').order('table_no');
+    const { data } = await db.from('regulars').select('*').order('label');
     if (!data || JSON.stringify(data) === last) return;
     last = JSON.stringify(data);
-    tableNames = Object.fromEntries(data.map(r => [r.table_no, r.label]));
+    regulars = Object.fromEntries(data.map(r => [r.phone, r.label]));
     list.replaceChildren();
     data.forEach(r => {
       const row = node('div', '', list, 'flex items-center justify-between border-b border-[#44301f] py-1');
-      node('span', 'ترابيزة ' + r.table_no + ' · ' + r.label, row, 'text-sm font-bold');
+      node('span', r.label + ' · ' + r.phone, row, 'text-sm font-bold');
       node('button', 'إلغاء', row, BTN).onclick = () => act(async () => {
-        await must(db.from('table_names').delete().eq('table_no', r.table_no)); await load();
+        await must(db.from('regulars').delete().eq('phone', r.phone)); await load();
       });
     });
     drawStaff();
   };
   save.onclick = () => {
-    const table_no = parseInt(num.value, 10), name = label.value.trim();
-    if (!(table_no >= 1 && table_no <= 99) || !name) return showToast('اكتب رقم الترابيزة والاسم', '⚠️');
+    const number = normalizePhoneNumber(phone.value), name = label.value.trim().replace(/[<>&"'`\\]/g, '');
+    if (!/^\+?[0-9]{6,15}$/.test(number) || !name) return showToast('اكتب الرقم والاسم', '⚠️');
     act(async () => {
-      await must(db.from('table_names').upsert({ table_no, label: name }));
-      num.value = label.value = '';
+      await must(db.from('regulars').upsert({ phone: number, label: name }));
+      phone.value = label.value = '';
       await load();
     });
   };
